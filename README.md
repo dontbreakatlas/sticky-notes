@@ -74,7 +74,7 @@ When it says **Done**, press **Ctrl+Shift+9** to show or hide your notes.
 | Pull one note off the pile | ⇧⌘ + drag | Ctrl+Shift + drag |
 | Cross off selected words | ⇧I | Shift+I |
 | Fade the line | ⇧O | Shift+O |
-| Type in the app behind / back in the notes | ⇧⌘↓ / ⇧⌘↑ | Ctrl+Shift+↓ / ↑ |
+| Switch between the notes and the app behind | ⇧⌘↓ or ⇧⌘↑ | Ctrl+Shift+↓ or ↑ |
 
 To change them, click the sticky note icon (top of the screen on a Mac, near the clock on Windows and Linux) and choose **Customize shortcuts…**
 

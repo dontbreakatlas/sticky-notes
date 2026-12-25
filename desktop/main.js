@@ -13,7 +13,7 @@ const dir=app.getPath('userData'),file=path.join(dir,'notes.json'),prefs=path.jo
 const read=f=>{try{return fs.readFileSync(f,'utf8')}catch{return''}};
 const write=(f,text)=>{fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(f+'.new',text);fs.renameSync(f+'.new',f)};
 const USUAL={mods:4608,label:'Ctrl+Shift+9',combo:'4608:Digit9'};
-let win,tray,saved=read(file),rects=[],pressed=false,through=null,live=null,wanted=USUAL,ready=false,quitting=false,notice='',back='',backLive='',timer=null;
+let win,tray,saved=read(file),rects=[],pressed=false,through=null,live=null,wanted=USUAL,ready=false,quitting=false,notice='',backs=[],backLive=[],timer=null;
 const usable=text=>{try{const v=JSON.parse(text);return Array.isArray(v.pads)&&!!v.notes&&typeof v.notes==='object'}catch{return false}};
 {
   const backup=path.join(dir,'notes-backup.json');
@@ -52,11 +52,10 @@ function record(on){ // while a new shortcut is being pressed, the current one m
 
 /* ---- typing in the app behind while the notes stay on screen, and coming back */
 function listenForBack(){ // only taken from other apps while the notes show and the keyboard is somewhere else
-  const want=back&&win&&win.isVisible()&&!win.isFocused()?accelerator(back):'';
-  if(want===backLive)return;
-  if(backLive)globalShortcut.unregister(backLive);
-  backLive='';
-  if(want)try{if(globalShortcut.register(want,comeBack))backLive=want}catch(e){console.error(e)}
+  const want=win&&win.isVisible()&&!win.isFocused()?backs.map(accelerator):[];
+  if(want.join()===backLive.join())return;
+  for(const k of backLive)globalShortcut.unregister(k);
+  backLive=want.filter(k=>{try{return globalShortcut.register(k,comeBack)}catch(e){console.error(e);return false}});
 }
 function leave(){
   if(!win.isVisible())return;
@@ -90,7 +89,7 @@ ipcMain.on('n',(e,m)=>{
   if('down' in m){pressed=!!m.down;if(pressed&&!win.isFocused()){win.focus();win.webContents.focus()}} // coming back from another app: take the keyboard too
   if(m.hide)hide();
   if(m.leave)leave();
-  if(m.back&&m.back.combo){back=m.back.combo;listenForBack()}
+  if(Array.isArray(m.backs)){backs=m.backs.map(b=>b.combo);listenForBack()}
   if('recording' in m)record(!!m.recording);
   if(m.global){const ok=useGlobal(m.global);menu();js('notesGlobal',[ok,m.global.combo])}
   if(typeof m.save==='string'){

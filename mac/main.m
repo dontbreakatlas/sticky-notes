@@ -62,16 +62,17 @@
 @property BOOL moved; // the notes moved since the last look at the mouse
 @property NSPoint mouse;
 @property (copy) NSString *notice;
-@property (copy) NSDictionary *back; // the shortcut that gives the keyboard back to the notes: vk, mods
+@property (copy) NSArray *backs; // the shortcuts that give the keyboard back to the notes: vk, mods
+@property int held; // the key that was just used to leave the notes, until it is let go
 - (void)toggle;
 - (void)comeBack;
 @end
 
-static EventHotKeyRef hotKey = NULL, backKey = NULL;
+static EventHotKeyRef hotKey = NULL, backKeys[2] = {NULL, NULL};
 static OSStatus onHotKey(EventHandlerCallRef next, EventRef event, void *data) {
     EventHotKeyID ident = {0, 0};
     GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL, sizeof ident, NULL, &ident);
-    BOOL back = ident.id == 2;
+    BOOL back = ident.id >= 2;
     dispatch_async(dispatch_get_main_queue(), ^{
         AppDelegate *app = (AppDelegate *)NSApp.delegate;
         if (back) [app comeBack]; else [app toggle];
@@ -112,6 +113,7 @@ static BOOL usable(NSString *text) {
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
+    self.held = -1;
     self.rects = @[];
     [self open];
 
@@ -232,12 +234,12 @@ static BOOL usable(NSString *text) {
     if (body[@"rects"]) { self.rects = body[@"rects"]; self.moved = YES; }
     if (body[@"hide"]) [self hide];
     if (body[@"keys"]) self.panel.keys = body[@"keys"];
-    if (body[@"back"]) {
-        if (backKey) { UnregisterEventHotKey(backKey); backKey = NULL; }
-        self.back = body[@"back"];
+    if (body[@"backs"]) {
+        [self stopListening];
+        self.backs = body[@"backs"];
         [self listenForBack];
     }
-    if (body[@"leave"]) [self leave];
+    if (body[@"leave"]) [self leave:[body[@"vk"] intValue]];
     if (body[@"recording"]) [self record:[body[@"recording"] boolValue]];
     if (body[@"global"]) {
         BOOL ok = [self useGlobal:body[@"global"]];
@@ -276,10 +278,20 @@ static BOOL usable(NSString *text) {
     [self listenForBack];
 }
 // Taking the panel off the screen returns the keyboard to the app in front; it comes straight back without asking for it.
-- (void)leave {
+- (void)leave:(int)key {
     if (!self.panel.visible) return;
+    self.held = key;
     [self.panel orderOut:nil];
     [self.panel orderFrontRegardless];
+    [self released:0];
+}
+// Holding the key down must not switch straight back, so wait until it is let go (two seconds at most).
+- (void)released:(int)times {
+    if (self.held >= 0 && times < 66 && CGEventSourceKeyState(kCGEventSourceStateHIDSystemState, (CGKeyCode)self.held)) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ [self released:times + 1]; });
+        return;
+    }
+    self.held = -1;
     [self listenForBack];
 }
 - (void)comeBack {
@@ -292,13 +304,17 @@ static BOOL usable(NSString *text) {
 - (void)keyboardMoved:(NSNotification *)note { dispatch_async(dispatch_get_main_queue(), ^{ [self listenForBack]; }); }
 // Only taken from other apps while the notes are on screen and the keyboard is somewhere else.
 - (void)listenForBack {
-    BOOL wanted = self.back && self.panel.visible && !self.panel.isKeyWindow;
-    if (wanted && !backKey) {
-        EventHotKeyID ident = {'PNot', 2};
-        if (RegisterEventHotKey([self.back[@"vk"] unsignedIntValue], [self.back[@"mods"] unsignedIntValue], ident, GetApplicationEventTarget(), 0, &backKey) != noErr) backKey = NULL;
-    } else if (!wanted && backKey) {
-        UnregisterEventHotKey(backKey);
-        backKey = NULL;
+    if (!self.panel.visible || self.panel.isKeyWindow) return [self stopListening];
+    if (self.held >= 0 || backKeys[0] || backKeys[1]) return;
+    for (NSUInteger i = 0; i < MIN(self.backs.count, (NSUInteger)2); i++) {
+        EventHotKeyID ident = {'PNot', 2 + (UInt32)i};
+        if (RegisterEventHotKey([self.backs[i][@"vk"] unsignedIntValue], [self.backs[i][@"mods"] unsignedIntValue], ident, GetApplicationEventTarget(), 0, &backKeys[i]) != noErr) backKeys[i] = NULL;
+    }
+}
+- (void)stopListening {
+    for (int i = 0; i < 2; i++) if (backKeys[i]) {
+        UnregisterEventHotKey(backKeys[i]);
+        backKeys[i] = NULL;
     }
 }
 - (void)toggle { if (self.panel.visible) [self hide]; else [self show:NO]; }

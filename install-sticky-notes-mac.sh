@@ -31,8 +31,8 @@ cat > "$NEW/Info.plist" <<'END_OF_PART'
 <key>CFBundleIdentifier</key><string>local.paper-notes</string>
 <key>CFBundleExecutable</key><string>StickyNotes</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>2.1</string>
-<key>CFBundleVersion</key><string>21</string>
+<key>CFBundleShortVersionString</key><string>2.2</string>
+<key>CFBundleVersion</key><string>22</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
@@ -674,7 +674,7 @@ const CMD=256,SHIFT=512,OPT=2048,CTRL=4096;
 const VK={KeyA:0,KeyS:1,KeyD:2,KeyF:3,KeyH:4,KeyG:5,KeyZ:6,KeyX:7,KeyC:8,KeyV:9,IntlBackslash:10,KeyB:11,KeyQ:12,KeyW:13,KeyE:14,KeyR:15,KeyY:16,KeyT:17,Digit1:18,Digit2:19,Digit3:20,Digit4:21,Digit6:22,Digit5:23,Equal:24,Digit9:25,Digit7:26,Minus:27,Digit8:28,Digit0:29,BracketRight:30,KeyO:31,KeyU:32,BracketLeft:33,KeyI:34,KeyP:35,Enter:36,KeyL:37,KeyJ:38,Quote:39,KeyK:40,Semicolon:41,Backslash:42,Comma:43,Slash:44,KeyN:45,KeyM:46,Period:47,Tab:48,Space:49,Backquote:50,Backspace:51,F5:96,F6:97,F7:98,F3:99,F8:100,F9:101,F11:103,F10:109,F12:111,Home:115,PageUp:116,Delete:117,F4:118,End:119,F2:120,PageDown:121,F1:122,ArrowLeft:123,ArrowRight:124,ArrowDown:125,ArrowUp:126};
 const CODE=Object.fromEntries(Object.entries(VK).map(([c,v])=>[v,c]));
 const NAME={Equal:'=',Minus:'-',BracketRight:']',BracketLeft:'[',Enter:'↩',Quote:"'",Semicolon:';',Backslash:'\\',IntlBackslash:'§',Comma:',',Slash:'/',Period:'.',Tab:'⇥',Backquote:'`',Backspace:'⌫',Delete:'⌦',Home:'↖',End:'↘',PageUp:'⇞',PageDown:'⇟',ArrowLeft:'←',ArrowRight:'→',ArrowDown:'↓',ArrowUp:'↑',Drag:' + drag'};
-const ACTIONS=[['toggle','Show or hide notes'],['new','New note'],['bin','Throw note away'],['undo','Undo'],['redo','Redo'],['prev','Previous note'],['next','Next note'],['up','Bring the bottom note to the top'],['down','Put the top note at the bottom'],['left','Jump to the note on the left'],['right','Jump to the note on the right'],['move','Move from anywhere'],['peel','Pull off one note'],['strike','Cross off a line'],['word','Draw a line over selected words'],['fade','Fade the selected line'],['away','Type in the app behind'],['back','Type in the notes again']];
+const ACTIONS=[['toggle','Show or hide notes'],['new','New note'],['bin','Throw note away'],['undo','Undo'],['redo','Redo'],['prev','Previous note'],['next','Next note'],['up','Bring the bottom note to the top'],['down','Put the top note at the bottom'],['left','Jump to the note on the left'],['right','Jump to the note on the right'],['move','Move from anywhere'],['peel','Pull off one note'],['strike','Cross off a line'],['word','Draw a line over selected words'],['fade','Fade the selected line'],['away','Switch between notes and app'],['back','The same, with another key']];
 const TOGGLE=mac?CMD+SHIFT+':Digit0':CTRL+SHIFT+':Digit9'; /* Windows keeps Ctrl+Shift+0 for itself */
 const DEFAULTS={new:[SHIFT+':Enter',CMD+':KeyN'],bin:[SHIFT+':Backspace'],undo:[CMD+':KeyZ',CTRL+':KeyZ'],redo:[CTRL+':KeyY',CMD+':KeyY',CMD+SHIFT+':KeyZ',CTRL+SHIFT+':KeyZ'],prev:[CMD+SHIFT+':ArrowLeft',CMD+':BracketLeft'],next:[CMD+SHIFT+':ArrowRight',CMD+':BracketRight'],up:[SHIFT+':ArrowUp'],down:[SHIFT+':ArrowDown'],left:[SHIFT+OPT+':ArrowLeft'],right:[SHIFT+OPT+':ArrowRight'],move:[SHIFT+':Drag'],peel:[CMD+SHIFT+':Drag'],strike:[CMD+':Enter',CTRL+':Enter'],word:[SHIFT+':KeyI'],fade:[SHIFT+':KeyO'],away:[CMD+SHIFT+':ArrowDown'],back:[CMD+SHIFT+':ArrowUp']};
 if(!mac)for(const a in DEFAULTS)DEFAULTS[a]=[...new Set(DEFAULTS[a].map(c=>{const i=c.indexOf(':'),m=+c.slice(0,i);return(m&CMD?m-CMD|CTRL:m)+c.slice(i)}))];
@@ -689,12 +689,13 @@ const holds=(a,e)=>keys[a].includes(mask(e)+':Drag');
 const letter=k=>/^[a-z]$/i.test(k)?'Key'+k.toUpperCase():'';
 function shareKeys(){ /* the app itself catches the ones with Command in them */
   const m={};for(const a in keys)for(const c of keys[a]){const [q,k]=split(c);if(q&CMD&&k!=='Drag')m[q+':'+(k.startsWith('Key')?k:'#'+VK[k])]=a}
-  const [bm,bk]=split(keys.back[0]);
-  post({keys:m,back:{vk:VK[bk],mods:bm,combo:keys.back[0]}}); /* the way back has to work while another app has the keyboard */
+  /* both switch keys also have to work while another app has the keyboard, but never one that is needed for typing there */
+  const backs=['back','away'].map(a=>keys[a][0]).filter((c,i,l)=>{const [q,k]=split(c);return l.indexOf(c)===i&&k in VK&&(q&~SHIFT||/^F\d/.test(k))});
+  post({keys:m,backs:backs.map(c=>{const [q,k]=split(c);return{vk:VK[k],mods:q,combo:c}})});
 }
 function run(a,again){
   if(dragging||rec||!$('keys').hidden)return;
-  if(a==='away')return void(again||post({leave:1}));if(a==='back')return;
+  if(a==='away'||a==='back')return void(again||post({leave:1,vk:VK[split(keys[a][0])[1]]??-1}));
   if(a==='undo')return travel(-1);if(a==='redo')return travel(1);
   if(again)return;
   const p=S.pads.find(p=>p.id===active);
@@ -725,8 +726,15 @@ addEventListener('keydown',e=>{
   if(!$('keys').hidden)return;
   const c=mask(e)+':'+(letter(e.key)||e.code),a=Object.keys(keys).find(a=>keys[a].includes(c));
   if((a==='word'||a==='fade')&&(e.target.matches?.('.title')||!selPad()||!chosen(selPad()).length))return; /* nothing selected: just type the letter */
-  if(a&&!e.target.closest?.('button')){e.preventDefault();e.stopPropagation();run(a,e.repeat)}
+  if(a&&!e.target.closest?.('button')){
+    e.preventDefault();e.stopPropagation();
+    if(!mac&&(a==='away'||a==='back')){if(!e.repeat)leaving=[a,e.code]} /* switch when the key is let go, or holding it would switch back again */
+    else run(a,e.repeat);
+  }
 },true);
+let leaving=null;
+addEventListener('keyup',e=>{if(leaving?.[1]===e.code){const [a]=leaving;leaving=null;run(a)}},true);
+addEventListener('blur',()=>{leaving=null});
 
 /* the settings card */
 function rows(){
@@ -893,16 +901,17 @@ cat > "$NEW/main.m" <<'END_OF_PART'
 @property BOOL moved; // the notes moved since the last look at the mouse
 @property NSPoint mouse;
 @property (copy) NSString *notice;
-@property (copy) NSDictionary *back; // the shortcut that gives the keyboard back to the notes: vk, mods
+@property (copy) NSArray *backs; // the shortcuts that give the keyboard back to the notes: vk, mods
+@property int held; // the key that was just used to leave the notes, until it is let go
 - (void)toggle;
 - (void)comeBack;
 @end
 
-static EventHotKeyRef hotKey = NULL, backKey = NULL;
+static EventHotKeyRef hotKey = NULL, backKeys[2] = {NULL, NULL};
 static OSStatus onHotKey(EventHandlerCallRef next, EventRef event, void *data) {
     EventHotKeyID ident = {0, 0};
     GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL, sizeof ident, NULL, &ident);
-    BOOL back = ident.id == 2;
+    BOOL back = ident.id >= 2;
     dispatch_async(dispatch_get_main_queue(), ^{
         AppDelegate *app = (AppDelegate *)NSApp.delegate;
         if (back) [app comeBack]; else [app toggle];
@@ -943,6 +952,7 @@ static BOOL usable(NSString *text) {
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
+    self.held = -1;
     self.rects = @[];
     [self open];
 
@@ -1063,12 +1073,12 @@ static BOOL usable(NSString *text) {
     if (body[@"rects"]) { self.rects = body[@"rects"]; self.moved = YES; }
     if (body[@"hide"]) [self hide];
     if (body[@"keys"]) self.panel.keys = body[@"keys"];
-    if (body[@"back"]) {
-        if (backKey) { UnregisterEventHotKey(backKey); backKey = NULL; }
-        self.back = body[@"back"];
+    if (body[@"backs"]) {
+        [self stopListening];
+        self.backs = body[@"backs"];
         [self listenForBack];
     }
-    if (body[@"leave"]) [self leave];
+    if (body[@"leave"]) [self leave:[body[@"vk"] intValue]];
     if (body[@"recording"]) [self record:[body[@"recording"] boolValue]];
     if (body[@"global"]) {
         BOOL ok = [self useGlobal:body[@"global"]];
@@ -1107,10 +1117,20 @@ static BOOL usable(NSString *text) {
     [self listenForBack];
 }
 // Taking the panel off the screen returns the keyboard to the app in front; it comes straight back without asking for it.
-- (void)leave {
+- (void)leave:(int)key {
     if (!self.panel.visible) return;
+    self.held = key;
     [self.panel orderOut:nil];
     [self.panel orderFrontRegardless];
+    [self released:0];
+}
+// Holding the key down must not switch straight back, so wait until it is let go (two seconds at most).
+- (void)released:(int)times {
+    if (self.held >= 0 && times < 66 && CGEventSourceKeyState(kCGEventSourceStateHIDSystemState, (CGKeyCode)self.held)) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ [self released:times + 1]; });
+        return;
+    }
+    self.held = -1;
     [self listenForBack];
 }
 - (void)comeBack {
@@ -1123,13 +1143,17 @@ static BOOL usable(NSString *text) {
 - (void)keyboardMoved:(NSNotification *)note { dispatch_async(dispatch_get_main_queue(), ^{ [self listenForBack]; }); }
 // Only taken from other apps while the notes are on screen and the keyboard is somewhere else.
 - (void)listenForBack {
-    BOOL wanted = self.back && self.panel.visible && !self.panel.isKeyWindow;
-    if (wanted && !backKey) {
-        EventHotKeyID ident = {'PNot', 2};
-        if (RegisterEventHotKey([self.back[@"vk"] unsignedIntValue], [self.back[@"mods"] unsignedIntValue], ident, GetApplicationEventTarget(), 0, &backKey) != noErr) backKey = NULL;
-    } else if (!wanted && backKey) {
-        UnregisterEventHotKey(backKey);
-        backKey = NULL;
+    if (!self.panel.visible || self.panel.isKeyWindow) return [self stopListening];
+    if (self.held >= 0 || backKeys[0] || backKeys[1]) return;
+    for (NSUInteger i = 0; i < MIN(self.backs.count, (NSUInteger)2); i++) {
+        EventHotKeyID ident = {'PNot', 2 + (UInt32)i};
+        if (RegisterEventHotKey([self.backs[i][@"vk"] unsignedIntValue], [self.backs[i][@"mods"] unsignedIntValue], ident, GetApplicationEventTarget(), 0, &backKeys[i]) != noErr) backKeys[i] = NULL;
+    }
+}
+- (void)stopListening {
+    for (int i = 0; i < 2; i++) if (backKeys[i]) {
+        UnregisterEventHotKey(backKeys[i]);
+        backKeys[i] = NULL;
     }
 }
 - (void)toggle { if (self.panel.visible) [self hide]; else [self show:NO]; }
