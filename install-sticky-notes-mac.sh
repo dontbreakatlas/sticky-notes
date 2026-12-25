@@ -31,8 +31,8 @@ cat > "$NEW/Info.plist" <<'END_OF_PART'
 <key>CFBundleIdentifier</key><string>local.paper-notes</string>
 <key>CFBundleExecutable</key><string>StickyNotes</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>2.2</string>
-<key>CFBundleVersion</key><string>22</string>
+<key>CFBundleShortVersionString</key><string>2.2.1</string>
+<key>CFBundleVersion</key><string>23</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
@@ -504,11 +504,7 @@ function dotClick(d,now){
 board.addEventListener('mousedown',e=>{
   const ed=e.target.closest('.ed'),p=ed&&get(ed);if(!p||e.button||holds('move',e)||holds('peel',e))return;
   const dot=dotAt(e);
-  if(dot){if(dot.on){e.preventDefault();dotClick(dot.d,e.timeStamp)}return} /* beside it, the caret goes right before or after the circle, like any other letter */
-  if(e.clientX-els.get(p.id).getBoundingClientRect().left<30){ /* the left margin crosses a line off */
-    const d=[...ed.children].find(d=>{const r=d.getBoundingClientRect();return e.clientY>=r.top&&e.clientY<r.bottom});
-    if(d?.textContent){e.preventDefault();if(document.activeElement!==ed)focus(p);lastKind='';strike(d)}
-  }
+  if(dot?.on){e.preventDefault();dotClick(dot.d,e.timeStamp)} /* beside it, the caret goes right before or after the circle, like any other letter */
 });
 board.addEventListener('mousedown',e=>{if(e.target.matches('.title')&&e.target!==document.activeElement||e.detail>1&&linkAt(e))e.preventDefault()}); /* no selection flash on the second click */
 board.addEventListener('dblclick',e=>{const w=linkAt(e);if(w){e.preventDefault();toggleNote(w.dataset.n,get(w))}});
