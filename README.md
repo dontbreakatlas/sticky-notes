@@ -1,94 +1,96 @@
-# Sticky Notes
+# 🗒️ Sticky Notes
 
-Paper sticky notes that float above everything on your screen. Press a shortcut and they appear over whatever you are doing. Press it again and they are gone.
+Paper sticky notes that float on top of everything on your computer. Press a shortcut and they appear over whatever you are doing. Press it again and they are gone.
 
-![Sticky notes on a desktop](docs/notes.png)
+![Three sticky notes on a desktop](docs/notes.png)
 
 ## Install
 
-Download the file for your computer into **Downloads**, then run its command. To update, do the same again. Your notes and shortcuts are kept.
+### Mac (macOS 13 or newer)
 
-| Computer | File | Needs |
-|---|---|---|
-| Mac | [`install-sticky-notes-mac.sh`](install-sticky-notes-mac.sh) | macOS 13 or newer, and Apple's free Command Line Tools (the installer asks for them) |
-| Windows | [`install-sticky-notes-windows.ps1`](install-sticky-notes-windows.ps1) | 64-bit Windows 10 or 11 |
-| Linux | [`install-sticky-notes-linux.sh`](install-sticky-notes-linux.sh) | 64-bit desktop, X11 recommended |
+1. Open [install-sticky-notes-mac.sh](install-sticky-notes-mac.sh) and click the download button at the top right of the file.
+2. Open **Terminal** (press `⌘ Space` and type `Terminal`), paste this and press Enter:
 
-On GitHub, open the file and press the download button (**Download raw file**).
+   ```bash
+   bash ~/Downloads/install-sticky-notes-mac.sh
+   ```
 
-**Mac**, in Terminal:
+3. If your Mac asks to install Apple's free Command Line Tools, click **Install**, wait for it to finish, then do step 2 again.
 
-```bash
-bash ~/Downloads/install-sticky-notes-mac.sh
-```
+When it says **Done**, press **⇧⌘0** (Shift, Command and zero) to show or hide your notes.
 
-**Windows**, in PowerShell:
+### Windows (64-bit Windows 10 or 11)
 
-```powershell
-powershell -ExecutionPolicy Bypass -File "$HOME\Downloads\install-sticky-notes-windows.ps1"
-```
+This version has not been tested on a real PC yet.
 
-**Linux**, in a terminal:
+1. Open [install-sticky-notes-windows.ps1](install-sticky-notes-windows.ps1) and click the download button at the top right of the file.
+2. Open **PowerShell** from the Start menu, paste this and press Enter:
 
-```bash
-bash ~/Downloads/install-sticky-notes-linux.sh
-```
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File "$HOME\Downloads\install-sticky-notes-windows.ps1"
+   ```
 
-The Windows and Linux installers also download the app engine (Electron, about 130 MB) and check that it arrived intact.
+When it says **Done**, press **Ctrl+Shift+9** to show or hide your notes.
+
+### Linux (64-bit, works best on X11)
+
+1. Open [install-sticky-notes-linux.sh](install-sticky-notes-linux.sh) and click the download button at the top right of the file.
+2. Open a terminal, paste this and press Enter:
+
+   ```bash
+   bash ~/Downloads/install-sticky-notes-linux.sh
+   ```
+
+When it says **Done**, press **Ctrl+Shift+9** to show or hide your notes.
+
+**To update**, delete the old installer from Downloads and do the same steps again. Your notes are kept.
+
+## How it works
+
+<img src="docs/flip.gif" align="right" width="260" alt="Flipping through a pile of notes">
+
+- **Write:** click a note and type. It saves by itself.
+- **New note:** press Shift+Enter.
+- **Flip through the pile:** click the folded corner or the small arrows.
+- **Move:** hold Shift and drag the note.
+- **Resize:** drag the bottom left corner.
+- **Stack:** drop one note on another.
+- **To-do dot:** type `*` at the start of a line. Click the dot to fade the line, double-click it to cross it off.
+- **Note for a word:** select the word and press Shift+Enter. Double-click the word to hide or show its note.
+
+<br clear="right">
 
 ## Shortcuts
-
-All of these can be changed under **Customize shortcuts…** in the menu of the sticky note icon.
 
 | | Mac | Windows and Linux |
 |---|---|---|
 | Show or hide notes | ⇧⌘0 | Ctrl+Shift+9 |
 | New note | ⇧↩ | Shift+Enter |
-| New note for the selected word | ⇧↩ | Shift+Enter |
 | Throw note away | ⇧⌫ | Shift+Backspace |
-| Undo, redo | ⌘Z, ⌃Y | Ctrl+Z, Ctrl+Y |
-| Previous, next note in the pile | ⇧⌘←, ⇧⌘→ | Ctrl+Shift+←, Ctrl+Shift+→ |
-| Go round overlapping notes | ⇧↑, ⇧↓ | Shift+↑, Shift+↓ |
-| Move a pile from anywhere | ⇧ + drag | Shift + drag |
-| Pull off one note | ⇧⌘ + drag | Ctrl+Shift + drag |
-| Line over the selected words | ⇧I | Shift+I |
-| Fade the selected line | ⇧O | Shift+O |
-| Cross off the current line | ⌘↩ | Ctrl+Enter |
-| Type in the app behind, and back | ⇧⌘↓, ⇧⌘↑ | Ctrl+Shift+↓, Ctrl+Shift+↑ |
+| Undo / redo | ⌘Z / ⌃Y | Ctrl+Z / Ctrl+Y |
+| Previous / next note in the pile | ⇧⌘← / ⇧⌘→ | Ctrl+Shift+← / → |
+| Go through overlapping notes | ⇧↑ / ⇧↓ | Shift+↑ / ↓ |
+| Pull one note off the pile | ⇧⌘ + drag | Ctrl+Shift + drag |
+| Cross off selected words | ⇧I | Shift+I |
+| Fade the line | ⇧O | Shift+O |
+| Type in the app behind / back in the notes | ⇧⌘↓ / ⇧⌘↑ | Ctrl+Shift+↓ / ↑ |
 
-## Good to know
+To change them, click the sticky note icon (top of the screen on a Mac, near the clock on Windows and Linux) and choose **Customize shortcuts…**
 
-- Type `*` at the start of a line for a to-do dot. Click it to fade the line, double-click it to draw a line over it.
-- Double-click a word that has its own note to hide or show that note.
-- Drag the bottom left corner to change the size. Drop one note on another to stack them.
-- The calendar and clock buttons show when the note was made, as a date or as "2 days ago".
+## If something goes wrong
 
-## Your notes
+- **The shortcut does nothing:** the app is not running, for example after a restart. Open **Sticky Notes** like any other app.
+- **"No such file" when installing:** the installer is not in Downloads, or is named something like `install-sticky-notes-mac (1).sh`. Delete it and download it again.
+- **You can't find a note:** click the sticky note icon and choose **Bring all notes together**.
 
-Notes stay on your computer and are not sent anywhere or synced. They are saved as you type, in:
+Your notes are only saved on your own computer and are never sent anywhere.
 
-- Mac: `~/Library/Application Support/Paper Notes/notes.json`
-- Windows: `%APPDATA%\Sticky Notes\notes.json`
-- Linux: `~/.config/Sticky Notes/notes.json`
+## Changing the code
 
-`notes-backup.json` next to it holds the notes as they were when the app last started. If the notes file is ever damaged, it is put aside and the backup is opened.
-
-## Known limits
-
-- The Windows version has only been checked with a simulated install so far, not on a real PC.
-- On Linux, Wayland limits floating windows and shortcuts. Some window managers put full-screen apps above the notes.
-- Phones, tablets and Chromebooks are not supported.
-
-## Changing the app
-
-- `mac/notes.src.html` is the notes themselves, shared by all three versions.
-- `mac/main.m` is the Mac app around them, and `desktop/` is the Windows and Linux one.
-- After a change, run both, in this order, to make the installers again:
+The notes are in `mac/notes.src.html`, the Mac app in `mac/main.m`, and the Windows and Linux app in `desktop/`. To make the installers again:
 
 ```bash
 python3 mac/build.py && python3 desktop/build.py
 ```
 
-`tests/random-use.js` uses the app at random and checks that no note is lost.
-
-The handwriting is a reduced copy of the Nanum Pen Script font, under the [SIL Open Font License](mac/build/font-license.txt).
+The handwriting font is Nanum Pen Script, under the [SIL Open Font License](mac/build/font-license.txt).
