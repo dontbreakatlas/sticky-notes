@@ -12,8 +12,8 @@ plist='''<?xml version="1.0" encoding="UTF-8"?>
 <key>CFBundleIdentifier</key><string>local.paper-notes</string>
 <key>CFBundleExecutable</key><string>StickyNotes</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>2.0</string>
-<key>CFBundleVersion</key><string>20</string>
+<key>CFBundleShortVersionString</key><string>2.1</string>
+<key>CFBundleVersion</key><string>21</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>

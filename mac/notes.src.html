@@ -285,6 +285,13 @@ function level(p,d){ /* go round the pile of overlapping notes: up brings the lo
   const now=S.pads.filter(q=>pile.has(q)).at(-1);focus(now);save();
   if(!still)els.get(now.id).animate([{scale:1},{scale:1.06},{scale:1}],{duration:220,easing:'ease-out'});
 }
+function jump(p,d){ /* to the next pile on the screen, left to right, then round again */
+  const at=q=>els.get(q.id),list=[...S.pads].sort((a,b)=>at(a).offsetLeft-at(b).offsetLeft||at(a).offsetTop-at(b).offsetTop||(a.id<b.id?-1:1));
+  if(list.length<2)return;
+  const now=list[(list.indexOf(p)+d+list.length)%list.length];
+  if(S.pads.slice(S.pads.indexOf(now)+1).some(q=>overlap(now,q))){lift(now);focus(now);save()}else focus(now); /* never write on a note that is covered */
+  if(!still)at(now).animate([{scale:1},{scale:1.06},{scale:1}],{duration:220,easing:'ease-out'});
+}
 function focus(p){
   pick(p);const ed=els.get(p.id).querySelector('.ed');ed.focus({preventScroll:true});
   const s=getSelection();s.selectAllChildren(ed.lastElementChild);s.collapseToEnd();
@@ -626,9 +633,9 @@ const CMD=256,SHIFT=512,OPT=2048,CTRL=4096;
 const VK={KeyA:0,KeyS:1,KeyD:2,KeyF:3,KeyH:4,KeyG:5,KeyZ:6,KeyX:7,KeyC:8,KeyV:9,IntlBackslash:10,KeyB:11,KeyQ:12,KeyW:13,KeyE:14,KeyR:15,KeyY:16,KeyT:17,Digit1:18,Digit2:19,Digit3:20,Digit4:21,Digit6:22,Digit5:23,Equal:24,Digit9:25,Digit7:26,Minus:27,Digit8:28,Digit0:29,BracketRight:30,KeyO:31,KeyU:32,BracketLeft:33,KeyI:34,KeyP:35,Enter:36,KeyL:37,KeyJ:38,Quote:39,KeyK:40,Semicolon:41,Backslash:42,Comma:43,Slash:44,KeyN:45,KeyM:46,Period:47,Tab:48,Space:49,Backquote:50,Backspace:51,F5:96,F6:97,F7:98,F3:99,F8:100,F9:101,F11:103,F10:109,F12:111,Home:115,PageUp:116,Delete:117,F4:118,End:119,F2:120,PageDown:121,F1:122,ArrowLeft:123,ArrowRight:124,ArrowDown:125,ArrowUp:126};
 const CODE=Object.fromEntries(Object.entries(VK).map(([c,v])=>[v,c]));
 const NAME={Equal:'=',Minus:'-',BracketRight:']',BracketLeft:'[',Enter:'↩',Quote:"'",Semicolon:';',Backslash:'\\',IntlBackslash:'§',Comma:',',Slash:'/',Period:'.',Tab:'⇥',Backquote:'`',Backspace:'⌫',Delete:'⌦',Home:'↖',End:'↘',PageUp:'⇞',PageDown:'⇟',ArrowLeft:'←',ArrowRight:'→',ArrowDown:'↓',ArrowUp:'↑',Drag:' + drag'};
-const ACTIONS=[['toggle','Show or hide notes'],['new','New note'],['bin','Throw note away'],['undo','Undo'],['redo','Redo'],['prev','Previous note'],['next','Next note'],['up','Bring the bottom note to the top'],['down','Put the top note at the bottom'],['move','Move from anywhere'],['peel','Pull off one note'],['strike','Cross off a line'],['word','Draw a line over selected words'],['fade','Fade the selected line'],['away','Type in the app behind'],['back','Type in the notes again']];
+const ACTIONS=[['toggle','Show or hide notes'],['new','New note'],['bin','Throw note away'],['undo','Undo'],['redo','Redo'],['prev','Previous note'],['next','Next note'],['up','Bring the bottom note to the top'],['down','Put the top note at the bottom'],['left','Jump to the note on the left'],['right','Jump to the note on the right'],['move','Move from anywhere'],['peel','Pull off one note'],['strike','Cross off a line'],['word','Draw a line over selected words'],['fade','Fade the selected line'],['away','Type in the app behind'],['back','Type in the notes again']];
 const TOGGLE=mac?CMD+SHIFT+':Digit0':CTRL+SHIFT+':Digit9'; /* Windows keeps Ctrl+Shift+0 for itself */
-const DEFAULTS={new:[SHIFT+':Enter',CMD+':KeyN'],bin:[SHIFT+':Backspace'],undo:[CMD+':KeyZ',CTRL+':KeyZ'],redo:[CTRL+':KeyY',CMD+':KeyY',CMD+SHIFT+':KeyZ',CTRL+SHIFT+':KeyZ'],prev:[CMD+SHIFT+':ArrowLeft',CMD+':BracketLeft'],next:[CMD+SHIFT+':ArrowRight',CMD+':BracketRight'],up:[SHIFT+':ArrowUp'],down:[SHIFT+':ArrowDown'],move:[SHIFT+':Drag'],peel:[CMD+SHIFT+':Drag'],strike:[CMD+':Enter',CTRL+':Enter'],word:[SHIFT+':KeyI'],fade:[SHIFT+':KeyO'],away:[CMD+SHIFT+':ArrowDown'],back:[CMD+SHIFT+':ArrowUp']};
+const DEFAULTS={new:[SHIFT+':Enter',CMD+':KeyN'],bin:[SHIFT+':Backspace'],undo:[CMD+':KeyZ',CTRL+':KeyZ'],redo:[CTRL+':KeyY',CMD+':KeyY',CMD+SHIFT+':KeyZ',CTRL+SHIFT+':KeyZ'],prev:[CMD+SHIFT+':ArrowLeft',CMD+':BracketLeft'],next:[CMD+SHIFT+':ArrowRight',CMD+':BracketRight'],up:[SHIFT+':ArrowUp'],down:[SHIFT+':ArrowDown'],left:[SHIFT+OPT+':ArrowLeft'],right:[SHIFT+OPT+':ArrowRight'],move:[SHIFT+':Drag'],peel:[CMD+SHIFT+':Drag'],strike:[CMD+':Enter',CTRL+':Enter'],word:[SHIFT+':KeyI'],fade:[SHIFT+':KeyO'],away:[CMD+SHIFT+':ArrowDown'],back:[CMD+SHIFT+':ArrowUp']};
 if(!mac)for(const a in DEFAULTS)DEFAULTS[a]=[...new Set(DEFAULTS[a].map(c=>{const i=c.indexOf(':'),m=+c.slice(0,i);return(m&CMD?m-CMD|CTRL:m)+c.slice(i)}))];
 let keys={...DEFAULTS},toggleKey=TOGGLE,rec=null;
 const split=c=>{const i=c.indexOf(':');return[+c.slice(0,i),c.slice(i+1)]};
@@ -659,6 +666,8 @@ function run(a,again){
   else if(a==='next')flip(p,1);
   else if(a==='up')level(p,1);
   else if(a==='down')level(p,-1);
+  else if(a==='left')jump(p,-1);
+  else if(a==='right')jump(p,1);
   else if(a==='strike'){const ed=els.get(p.id).querySelector('.ed');let n=getSelection().anchorNode;while(n&&n.parentNode!==ed)n=n.parentNode;if(n?.textContent){lastKind='';strike(n)}}
 }
 window.notesRun=run;
@@ -771,7 +780,7 @@ if(host)for(const [t,v] of [['pointerdown',true],['pointerup',false],['pointerca
  /* the standard keys of earlier versions, saved along with someone's own changes */
  for(const [a,k,b] of [['prev','ArrowLeft','BracketLeft'],['next','ArrowRight','BracketRight']])if(keys[a].join()===[SHIFT+':'+k,(mac?CMD:CTRL)+':'+b].join()&&!ACTIONS.some(([o])=>o!==a&&(o==='toggle'?[toggleKey]:keys[o]).includes(DEFAULTS[a][0])))keys[a]=DEFAULTS[a];
  /* someone's own shortcut goes before a new standard one */
- for(const [a,k] of [['away','ArrowDown'],['back','ArrowUp']])if(!S.keys?.[a]&&ACTIONS.some(([o])=>o!==a&&(o==='toggle'?[toggleKey]:keys[o]).includes(keys[a][0])))keys[a]=[(mac?CMD:CTRL)+SHIFT+OPT+':'+k];
+ for(const [a,k] of [['away','ArrowDown'],['back','ArrowUp'],['left','ArrowLeft'],['right','ArrowRight']])if(!S.keys?.[a]&&ACTIONS.some(([o])=>o!==a&&(o==='toggle'?[toggleKey]:keys[o]).includes(keys[a][0])))keys[a]=[(mac?CMD:CTRL)+SHIFT+OPT+':'+k];
  shareKeys();
  if(!S.t&&!S.pads.length)first();
  persist=true;drawAll();record();areas();if(key)tell(key+' shows and hides your notes')}

@@ -5,7 +5,8 @@ app.setName('Sticky Notes');
 if(process.env.STICKY_NOTES_DATA)app.setPath('userData',process.env.STICKY_NOTES_DATA);
 if(process.platform==='win32')app.setAppUserModelId('local.sticky-notes');
 if(process.platform==='linux'){app.commandLine.appendSwitch('ozone-platform','x11');app.commandLine.appendSwitch('enable-transparent-visuals')}
-app.commandLine.appendSwitch('disable-component-update'); // the app itself never needs the internet
+app.commandLine.appendSwitch('disable-component-update');
+app.commandLine.appendSwitch('host-resolver-rules','MAP * ~NOTFOUND'); // the app never needs the internet, so its engine cannot reach it
 if(!app.requestSingleInstanceLock())app.exit(0);
 
 const dir=app.getPath('userData'),file=path.join(dir,'notes.json'),prefs=path.join(dir,'settings.json');

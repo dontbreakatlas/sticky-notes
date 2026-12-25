@@ -69,6 +69,7 @@ When it says **Done**, press **Ctrl+Shift+9** to show or hide your notes.
 | Throw note away | ⇧⌫ | Shift+Backspace |
 | Undo / redo | ⌘Z / ⌃Y | Ctrl+Z / Ctrl+Y |
 | Previous / next note in the pile | ⇧⌘← / ⇧⌘→ | Ctrl+Shift+← / → |
+| Jump to the note on the left / right | ⇧⌥← / ⇧⌥→ | Shift+Alt+← / → |
 | Go through overlapping notes | ⇧↑ / ⇧↓ | Shift+↑ / ↓ |
 | Pull one note off the pile | ⇧⌘ + drag | Ctrl+Shift + drag |
 | Cross off selected words | ⇧I | Shift+I |

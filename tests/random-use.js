@@ -15,7 +15,7 @@ const file=require('path').resolve(__dirname,'../mac/notes.html'),seed0=+process
   const words=['milk ','eggs','* ','*','a','call bob ',' ','.','really long words here '];
   const log=[];
   for(step=0;step<steps;step++){
-   const act=pick(['type','type','type','type','Enter','Backspace','Backspace','Delete','ArrowLeft','ArrowUp','Home','Shift+ArrowLeft','Shift+ArrowLeft','Shift+ArrowRight','Control+a','Shift+Enter','Shift+Enter','Shift+Backspace','Control+z','Control+z','Control+y','Shift+I','Shift+O','Shift+ArrowUp','Shift+ArrowDown','Meta+Shift+ArrowLeft','Meta+Shift+ArrowRight','Meta+Enter','word','word','click','dbl','drag','btn','title','size','undo8']);
+   const act=pick(['type','type','type','type','Enter','Backspace','Backspace','Delete','ArrowLeft','ArrowUp','Home','Shift+ArrowLeft','Shift+ArrowLeft','Shift+ArrowRight','Control+a','Shift+Enter','Shift+Enter','Shift+Backspace','Control+z','Control+z','Control+y','Shift+I','Shift+O','Shift+ArrowUp','Shift+ArrowDown','Shift+Alt+ArrowLeft','Shift+Alt+ArrowRight','Meta+Shift+ArrowLeft','Meta+Shift+ArrowRight','Meta+Enter','word','word','click','dbl','drag','btn','title','size','undo8']);
    log.push(act);
    try{
    if(act==='type')await pg.keyboard.type(pick(words));
