@@ -1,5 +1,5 @@
 // Sticky Notes for Windows and Linux: the same notes page as the Mac app, in a see-through window over everything.
-const {app,BrowserWindow,Tray,Menu,globalShortcut,ipcMain,nativeImage,screen,session}=require('electron');
+const {app,BrowserWindow,Tray,Menu,globalShortcut,ipcMain,nativeImage,screen,session,powerMonitor}=require('electron');
 const fs=require('fs'),path=require('path');
 app.setName('Sticky Notes');
 if(process.env.STICKY_NOTES_DATA)app.setPath('userData',process.env.STICKY_NOTES_DATA);
@@ -45,10 +45,18 @@ function useGlobal(g){
   try{write(prefs,JSON.stringify({global:g}))}catch(e){console.error(e)}
   return true;
 }
+let recording=false,mending=false;
 function record(on){ // while a new shortcut is being pressed, the current one must not hide the notes
+  recording=on;
   if(on&&live){globalShortcut.unregister(accelerator(live.combo));live=null}
   else if(!on&&!live)useGlobal(wanted);
 }
+
+function listenAgain(){ // the shortcut can get lost while the computer sleeps or is locked
+  if(live){globalShortcut.unregister(accelerator(live.combo));live=null}
+  checkKeys();
+}
+function checkKeys(){if(!live&&!recording&&useGlobal(wanted))menu()}
 
 /* ---- typing in the app behind while the notes stay on screen, and coming back */
 function listenForBack(){ // only taken from other apps while the notes show and the keyboard is somewhere else
@@ -70,7 +78,14 @@ const area=()=>screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).work
 function show(fresh=false){
   if(!ready)return;
   win.setBounds(area());win.show();win.setAlwaysOnTop(true,'screen-saver');win.moveTop();win.focus();win.webContents.focus();
-  watch(true);js('notesShow',fresh);
+  watch(true);js('notesShow',fresh);checkPage();
+}
+async function checkPage(){ // no answer within three seconds: load the page again with the notes as they were last saved
+  if(mending)return;
+  const ok=await Promise.race([win.webContents.executeJavaScript('typeof window.notesShow').then(t=>t==='function',()=>false),new Promise(r=>setTimeout(r,3000,false))]);
+  if(ok||quitting||mending)return;
+  mending=true;setTimeout(()=>{mending=false},20000);ready=false;record(false);
+  try{process.kill(win.webContents.getOSProcessId(),'SIGKILL')}catch(e){console.error(e);win.webContents.forcefullyCrashRenderer()} // render-process-gone loads it again
 }
 function hide(){record(false);js('notesCancel');watch(false);pass(true);win.hide();listenForBack()}
 function toggle(){if(win.isVisible())hide();else show()}
@@ -107,12 +122,15 @@ function menu(){
     {type:'separator'},
     {label:'Customize shortcuts…',click:()=>{show();js('notesKeys')}},
     {type:'separator'},
+    {label:'Restart Sticky Notes',click:()=>{if(!quitting){app.relaunch();quit()}}},
     {label:'Quit Sticky Notes',click:quit}]));
 }
 async function quit(){ // let the page hand over the last words typed
-  if(quitting)return;quitting=true;setTimeout(()=>app.exit(0),2000);
+  if(quitting)return;quitting=true;
+  const end=()=>{watch(false);win.removeAllListeners();app.exit(0)}; // nothing may look at the window once it is gone
+  setTimeout(end,2000);
   try{await win.webContents.executeJavaScript('window.notesFlush&&notesFlush();new Promise(r=>setTimeout(r,80))')}catch{}
-  app.exit(0);
+  end();
 }
 
 app.on('second-instance',()=>show());
@@ -135,5 +153,8 @@ app.whenReady().then(()=>{
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));
   win.webContents.on('did-finish-load',()=>{ready=true;pressed=false;show();if(!live)js('notesTell','No shortcut could be set. Use the icon near the clock.');if(notice)js('notesTell',notice);notice=''});
   win.webContents.on('render-process-gone',()=>{ready=false;setTimeout(()=>win.reload(),500)});
+  for(const e of ['resume','unlock-screen'])powerMonitor.on(e,listenAgain);
+  for(const e of ['display-removed','display-metrics-changed'])screen.on(e,()=>{if(win.isVisible())win.setBounds(screen.getDisplayMatching(win.getBounds()).workArea)});
+  setInterval(checkKeys,30000);
   win.loadFile('notes.html');
 });

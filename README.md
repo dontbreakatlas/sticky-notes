@@ -80,7 +80,7 @@ To change them, click the sticky note icon (top of the screen on a Mac, near the
 
 ## If something goes wrong
 
-- **The shortcut does nothing:** the app is not running, for example after a restart. Open **Sticky Notes** like any other app.
+- **The shortcut does nothing:** click the sticky note icon and choose **Restart Sticky Notes**. If there is no icon, the app is not running. Open **Sticky Notes** like any other app.
 - **"No such file" when installing:** the installer is not in Downloads, or is named something like `install-sticky-notes-mac (1).sh`. Delete it and download it again.
 - **You can't find a note:** click the sticky note icon and choose **Bring all notes together**.
 

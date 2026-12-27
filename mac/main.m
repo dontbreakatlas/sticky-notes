@@ -59,6 +59,7 @@
 @property (copy) NSArray *rects;
 @property (copy) NSDictionary *global; // the show/hide shortcut: vk, mods, label, combo
 @property BOOL quitting;
+@property BOOL mending; // the page was loaded again because it gave no answer
 @property BOOL moved; // the notes moved since the last look at the mouse
 @property NSPoint mouse;
 @property (copy) NSString *notice;
@@ -149,7 +150,31 @@ static BOOL usable(NSString *text) {
     if (![self useGlobal:wanted ?: usual] && wanted) [self useGlobal:usual];
     [self buildMenu];
 
+    // The shortcut can get lost while the Mac sleeps or another user is logged in, so ask for it again afterwards.
+    for (NSString *name in @[NSWorkspaceDidWakeNotification, NSWorkspaceSessionDidBecomeActiveNotification])
+        [NSWorkspace.sharedWorkspace.notificationCenter addObserver:self selector:@selector(listenAgain) name:name object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(screensChanged) name:NSApplicationDidChangeScreenParametersNotification object:nil];
+    [NSTimer scheduledTimerWithTimeInterval:30 target:self selector:@selector(checkKeys) userInfo:nil repeats:YES].tolerance = 10;
+
     [self loadPage];
+}
+// Opening the app while it is already running shows the notes.
+- (BOOL)applicationShouldHandleReopen:(NSApplication *)app hasVisibleWindows:(BOOL)any { [self show:NO]; return NO; }
+- (void)listenAgain {
+    if (self.panel.recording) return;
+    if (hotKey) UnregisterEventHotKey(hotKey);
+    hotKey = NULL;
+    [self checkKeys];
+    [self stopListening];
+    [self listenForBack];
+}
+- (void)checkKeys {
+    if (hotKey || self.panel.recording) return;
+    NSDictionary *wanted = self.global ?: [NSUserDefaults.standardUserDefaults dictionaryForKey:@"global"];
+    if (wanted && [self useGlobal:wanted]) [self buildMenu];
+}
+- (void)screensChanged {
+    if (self.panel.visible) [self.panel setFrame:(self.panel.screen ?: NSScreen.mainScreen).visibleFrame display:YES];
 }
 
 - (NSImage *)menuIcon { // a sticky note with its corner turned up
@@ -213,6 +238,7 @@ static BOOL usable(NSString *text) {
 }
 
 - (void)loadPage {
+    if (self.panel.recording) [self record:NO];
     NSData *json = [NSJSONSerialization dataWithJSONObject:@[self.saved ?: @"", self.global[@"label"] ?: @"", self.global[@"combo"] ?: @""] options:0 error:nil];
     NSString *list = [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
     WKUserContentController *scripts = self.web.configuration.userContentController;
@@ -268,6 +294,19 @@ static BOOL usable(NSString *text) {
     [self.panel makeFirstResponder:self.web];
     [self watch:YES];
     [self call:@"notesShow" with:@(fresh)];
+    [self checkPage];
+}
+// If the page gives no answer within three seconds, load it again with the notes as they were last saved.
+- (void)checkPage {
+    if (self.mending) return;
+    __block BOOL answered = NO;
+    [self.web evaluateJavaScript:@"typeof window.notesShow" completionHandler:^(id result, NSError *error) { answered = [result isEqual:@"function"]; }];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (answered || self.quitting) return;
+        self.mending = YES; // once, not over and over
+        [self loadPage];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ self.mending = NO; });
+    });
 }
 - (void)hide {
     if (self.panel.recording) [self record:NO];
@@ -317,7 +356,13 @@ static BOOL usable(NSString *text) {
         backKeys[i] = NULL;
     }
 }
-- (void)toggle { if (self.panel.visible) [self hide]; else [self show:NO]; }
+// Notes that are on a screen or desktop nobody can see are brought here instead of hidden.
+- (BOOL)inSight {
+    if (!self.panel.visible || !self.panel.onActiveSpace) return NO;
+    for (NSScreen *screen in NSScreen.screens) if (NSIntersectsRect(screen.frame, self.panel.frame)) return YES;
+    return NO;
+}
+- (void)toggle { if ([self inSight]) [self hide]; else [self show:NO]; }
 - (void)newNote { [self show:YES]; }
 - (void)customize { [self show:NO]; [self call:@"notesKeys" with:@0]; }
 - (void)gather { [self show:NO]; [self call:@"notesGather" with:@0]; }
@@ -356,8 +401,17 @@ static BOOL usable(NSString *text) {
     [menu addItem:NSMenuItem.separatorItem];
     [self add:@"Customize shortcuts…" action:@selector(customize) to:menu];
     [menu addItem:NSMenuItem.separatorItem];
+    [self add:@"Restart Sticky Notes" action:@selector(restart) to:menu];
     [self add:@"Quit Sticky Notes" action:@selector(quit) to:menu];
     self.item.menu = menu;
+}
+- (void)restart { // a helper waits until this one is gone, then opens the app again
+    if (self.quitting) return;
+    NSTask *task = [NSTask new];
+    task.executableURL = [NSURL fileURLWithPath:@"/bin/sh"];
+    task.arguments = @[@"-c", @"while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; open \"$2\"", @"sh",
+        [NSString stringWithFormat:@"%d", NSProcessInfo.processInfo.processIdentifier], NSBundle.mainBundle.bundlePath];
+    if ([task launchAndReturnError:nil]) [self quit]; else [self tell:@"The app could not restart. Quit it and open it again."];
 }
 - (void)quit { // let the page hand over the last words typed
     if (self.quitting) return;
