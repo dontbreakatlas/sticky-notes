@@ -31,8 +31,8 @@ cat > "$NEW/Info.plist" <<'END_OF_PART'
 <key>CFBundleIdentifier</key><string>local.paper-notes</string>
 <key>CFBundleExecutable</key><string>StickyNotes</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>2.3</string>
-<key>CFBundleVersion</key><string>24</string>
+<key>CFBundleShortVersionString</key><string>2.4</string>
+<key>CFBundleVersion</key><string>25</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
@@ -136,6 +136,8 @@ body.shift .pad,body.shift .pad *{cursor:grab!important}
 .link:not(.gone){cursor:pointer;border-radius:4px;background:rgb(29 43 92/.13);box-shadow:0 0 0 2px rgb(29 43 92/.13)}
 .link.off:not(.gone){background:none;box-shadow:0 2px 0 -.5px rgb(29 43 92/.45)}
 .strip button{width:28px;padding:5px}.strip button.on{opacity:.9!important}
+/* the buttons make room for the title until the mouse is on the note */
+@media(hover:hover){.pad:not(.at):not(:has(.strip button:focus-visible)) .strip button{width:0;padding:0;opacity:0!important;pointer-events:none;overflow:hidden}}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="pen" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="2.2"/></filter></svg>
 <main id="board"></main>
@@ -168,9 +170,9 @@ function stamps(p){
   const e=els.get(p.id),n=top(p),t=e.querySelector('.stamp'),h=e.querySelector('.title'),text=titleOf(n);
   t.textContent=stampText(n);if(h.value!==text)h.value=text;h.title=text;
   /* both shrink together, the title always a little bigger than the date; what still does not fit ends in dots */
-  const room=wide(p)-5*28-8-(n.stamp?20:12),date=t.textContent;pen.font='100px "Nanum Pen Script","Bradley Hand",cursive';
+  const full=wide(p)-8-(n.stamp?20:12),beside=full-5*28,date=t.textContent;pen.font='100px "Nanum Pen Script","Bradley Hand",cursive';
   const a=date?pen.measureText(date).width/100:0,b=pen.measureText(text).width/100;
-  let f=31;while(f>21&&(date?a*f+10:0)+Math.min(b*(f+4)+6,120)>room)f--;
+  let f=31;while(f>21&&(date&&a*f+10>beside||f>25&&(date?a*f+10:0)+b*(f+4)+6>full))f--; /* the date also has to fit next to the buttons */
   t.style.fontSize=f+'px';h.style.fontSize=f+4+'px';
   for(const a of ['date','age'])e.querySelector(`[data-a=${a}]`).classList.toggle('on',n.stamp===a);
 }
@@ -185,7 +187,7 @@ const clamp=v=>Math.max(0,Math.min(1,v));
 let hist=[],at=-1,lastKind='',lastAt=0;
 const shot=()=>({s:JSON.stringify({pads:S.pads,notes:S.notes}),active});
 function record(kind='act'){
-  const now=Date.now(),same=at>=0&&(kind==='flip'||kind==='type'&&lastKind==='type'&&now-lastAt<700&&hist[at].active===active);
+  const now=Date.now(),same=at>=0&&(kind==='flip'||(kind==='type'||kind==='nudge')&&lastKind===kind&&now-lastAt<700&&hist[at].active===active);
   if(same)hist[at]=shot();else{hist.length=at+1;hist.push(shot());if(hist.length>200)hist.shift();at=hist.length-1}
   if(kind!=='flip'){lastKind=kind;lastAt=now}
 }
@@ -604,6 +606,27 @@ function target(p){
   return ready?best:null;
 }
 /* the bottom left corner: the top right one stays where it is */
+/* moving and resizing with the keyboard; holding the keys keeps going, and is one step to undo */
+function put(p,x,y){p.x=clamp((x-16)/Math.max(1,innerWidth-wide(p)-32));p.y=clamp((y-12)/Math.max(1,innerHeight-tall(p)-40));place(p)}
+const where=p=>[16+p.x*Math.max(0,innerWidth-wide(p)-32),12+p.y*Math.max(0,innerHeight-tall(p)-40)];
+function nudge(p,dx,dy){
+  const [x,y]=where(p);put(p,x+dx*24,y+dy*24);
+  if(S.pads.slice(S.pads.indexOf(p)+1).some(q=>overlap(p,q)))lift(p);
+  save('nudge');
+}
+function grow(p,d){ /* around its middle */
+  const w=wide(p),h=tall(p),[x,y]=where(p),k=d>0?1.08:1/1.08;
+  p.w=Math.round(Math.max(MIN[0],Math.min(w*k,innerWidth-32)));p.h=Math.round(Math.max(MIN[1],Math.min(h*k,innerHeight-40)));
+  put(p,x+(w-p.w)/2,y+(h-p.h)/2);fit(els.get(p.id).querySelector('.ed'));stamps(p);save('nudge');
+}
+/* the note the mouse is on shows its buttons; typing hides them again until the mouse moves */
+let over_=null;
+const setAt=e=>{if(e===over_)return;over_?.classList.remove('at');over_=e;e?.classList.add('at')};
+let mx=-1,my=-1;
+addEventListener('pointermove',e=>{if(e.clientX===mx&&e.clientY===my)return;mx=e.clientX;my=e.clientY;if(!dragging)setAt(e.target.closest?.('.pad')||null)},true);
+addEventListener('pointerdown',e=>setAt(e.target.closest?.('.pad')||null),true);
+document.addEventListener('mouseleave',()=>setAt(null));
+window.notesAt=at=>{if(!dragging)setAt(at&&document.elementFromPoint(...at)?.closest('.pad')||null)};
 function resize(p,e){
   e.preventDefault();dragging=true;
   const el=els.get(p.id),ed=el.querySelector('.ed'),sx=e.clientX,sy=e.clientY,w=wide(p),h=tall(p),right=el.offsetLeft+w,y=el.offsetTop,ac=new AbortController(),on=(t,f)=>addEventListener(t,f,{signal:ac.signal});let moved=false;
@@ -669,22 +692,25 @@ addEventListener('blur',()=>body.classList.remove('shift'));
 const CMD=256,SHIFT=512,OPT=2048,CTRL=4096;
 const VK={KeyA:0,KeyS:1,KeyD:2,KeyF:3,KeyH:4,KeyG:5,KeyZ:6,KeyX:7,KeyC:8,KeyV:9,IntlBackslash:10,KeyB:11,KeyQ:12,KeyW:13,KeyE:14,KeyR:15,KeyY:16,KeyT:17,Digit1:18,Digit2:19,Digit3:20,Digit4:21,Digit6:22,Digit5:23,Equal:24,Digit9:25,Digit7:26,Minus:27,Digit8:28,Digit0:29,BracketRight:30,KeyO:31,KeyU:32,BracketLeft:33,KeyI:34,KeyP:35,Enter:36,KeyL:37,KeyJ:38,Quote:39,KeyK:40,Semicolon:41,Backslash:42,Comma:43,Slash:44,KeyN:45,KeyM:46,Period:47,Tab:48,Space:49,Backquote:50,Backspace:51,F5:96,F6:97,F7:98,F3:99,F8:100,F9:101,F11:103,F10:109,F12:111,Home:115,PageUp:116,Delete:117,F4:118,End:119,F2:120,PageDown:121,F1:122,ArrowLeft:123,ArrowRight:124,ArrowDown:125,ArrowUp:126};
 const CODE=Object.fromEntries(Object.entries(VK).map(([c,v])=>[v,c]));
-const NAME={Equal:'=',Minus:'-',BracketRight:']',BracketLeft:'[',Enter:'↩',Quote:"'",Semicolon:';',Backslash:'\\',IntlBackslash:'§',Comma:',',Slash:'/',Period:'.',Tab:'⇥',Backquote:'`',Backspace:'⌫',Delete:'⌦',Home:'↖',End:'↘',PageUp:'⇞',PageDown:'⇟',ArrowLeft:'←',ArrowRight:'→',ArrowDown:'↓',ArrowUp:'↑',Drag:' + drag'};
-const ACTIONS=[['toggle','Show or hide notes'],['new','New note'],['bin','Throw note away'],['undo','Undo'],['redo','Redo'],['prev','Previous note'],['next','Next note'],['up','Bring the bottom note to the top'],['down','Put the top note at the bottom'],['left','Jump to the note on the left'],['right','Jump to the note on the right'],['move','Move from anywhere'],['peel','Pull off one note'],['strike','Cross off a line'],['word','Draw a line over selected words'],['fade','Fade the selected line'],['away','Switch between notes and app'],['back','The same, with another key']];
+const NAME={Equal:'=',Minus:'-',BracketRight:']',BracketLeft:'[',Enter:'↩',Quote:"'",Semicolon:';',Backslash:'\\',IntlBackslash:'§',Comma:',',Slash:'/',Period:'.',Tab:'⇥',Backquote:'`',Backspace:'⌫',Delete:'⌦',Home:'↖',End:'↘',PageUp:'⇞',PageDown:'⇟',ArrowLeft:'←',ArrowRight:'→',ArrowDown:'↓',ArrowUp:'↑',Drag:' + drag',Plus:'+',Dash:'-'};
+const ACTIONS=[['toggle','Show or hide notes'],['new','New note'],['bin','Throw note away'],['undo','Undo'],['redo','Redo'],['prev','Previous note'],['next','Next note'],['up','Bring the bottom note to the top'],['down','Put the top note at the bottom'],['left','Jump to the note on the left'],['right','Jump to the note on the right'],['bigger','Make the note bigger'],['smaller','Make the note smaller'],['goleft','Move the note left'],['goright','Move the note right'],['goup','Move the note up'],['godown','Move the note down'],['move','Move from anywhere'],['peel','Pull off one note'],['strike','Cross off a line'],['word','Draw a line over selected words'],['fade','Fade the selected line'],['away','Switch between notes and app'],['back','The same, with another key']];
 const TOGGLE=mac?CMD+SHIFT+':Digit0':CTRL+SHIFT+':Digit9'; /* Windows keeps Ctrl+Shift+0 for itself */
-const DEFAULTS={new:[SHIFT+':Enter',CMD+':KeyN'],bin:[SHIFT+':Backspace'],undo:[CMD+':KeyZ',CTRL+':KeyZ'],redo:[CTRL+':KeyY',CMD+':KeyY',CMD+SHIFT+':KeyZ',CTRL+SHIFT+':KeyZ'],prev:[CMD+SHIFT+':ArrowLeft',CMD+':BracketLeft'],next:[CMD+SHIFT+':ArrowRight',CMD+':BracketRight'],up:[SHIFT+':ArrowUp'],down:[SHIFT+':ArrowDown'],left:[SHIFT+OPT+':ArrowLeft'],right:[SHIFT+OPT+':ArrowRight'],move:[SHIFT+':Drag'],peel:[CMD+SHIFT+':Drag'],strike:[CMD+':Enter',CTRL+':Enter'],word:[SHIFT+':KeyI'],fade:[SHIFT+':KeyO'],away:[CMD+SHIFT+':ArrowDown'],back:[CMD+SHIFT+':ArrowUp']};
+const DEFAULTS={new:[SHIFT+':Enter',CMD+':KeyN'],bin:[SHIFT+':Backspace'],undo:[CMD+':KeyZ',CTRL+':KeyZ'],redo:[CTRL+':KeyY',CMD+':KeyY',CMD+SHIFT+':KeyZ',CTRL+SHIFT+':KeyZ'],prev:[CMD+SHIFT+':ArrowLeft',CMD+':BracketLeft'],next:[CMD+SHIFT+':ArrowRight',CMD+':BracketRight'],up:[SHIFT+':ArrowUp'],down:[SHIFT+':ArrowDown'],left:[SHIFT+OPT+':ArrowLeft'],right:[SHIFT+OPT+':ArrowRight'],move:[SHIFT+':Drag'],peel:[CMD+SHIFT+':Drag'],strike:[CMD+':Enter',CTRL+':Enter'],word:[SHIFT+':KeyI'],fade:[SHIFT+':KeyO'],away:[CMD+SHIFT+':ArrowDown'],back:[CMD+SHIFT+':ArrowUp'],bigger:[CMD+SHIFT+':Plus',CMD+':Plus'],smaller:[CMD+SHIFT+':Dash',CMD+':Dash'],goleft:[CTRL+CMD+':ArrowLeft'],goright:[CTRL+CMD+':ArrowRight'],goup:[CTRL+CMD+':ArrowUp'],godown:[CTRL+CMD+':ArrowDown']};
 if(!mac)for(const a in DEFAULTS)DEFAULTS[a]=[...new Set(DEFAULTS[a].map(c=>{const i=c.indexOf(':'),m=+c.slice(0,i);return(m&CMD?m-CMD|CTRL:m)+c.slice(i)}))];
+if(!mac)for(const [a,k] of [['goleft','Left'],['goright','Right'],['goup','Up'],['godown','Down']])DEFAULTS[a]=[OPT+':Arrow'+k]; /* Ctrl with the arrows goes word by word there */
 let keys={...DEFAULTS},toggleKey=TOGGLE,rec=null;
 const split=c=>{const i=c.indexOf(':');return[+c.slice(0,i),c.slice(i+1)]};
-const WORD={Enter:'Enter',Backspace:'Backspace',Delete:'Delete',Tab:'Tab',Home:'Home',End:'End',PageUp:'Page Up',PageDown:'Page Down'};
+const WORD={Enter:'Enter',Backspace:'Backspace',Delete:'Delete',Tab:'Tab',Home:'Home',End:'End',PageUp:'Page Up',PageDown:'Page Down',Plus:'Plus',Dash:'Minus'};
 const show=c=>{const [m,k]=split(c),key=(!mac&&WORD[k])||NAME[k]||k.replace(/^(Key|Digit)/,'');
   return mac?(m&CTRL?'⌃':'')+(m&OPT?'⌥':'')+(m&SHIFT?'⇧':'')+(m&CMD?'⌘':'')+key:[m&CTRL&&'Ctrl',m&OPT&&'Alt',m&SHIFT&&'Shift',m&CMD&&'Win',key].filter(Boolean).join('+')};
 const MODS=mac?'⌘, ⌃ or ⌥':'Ctrl or Alt';
 const mask=e=>(e.metaKey?CMD:0)|(e.shiftKey?SHIFT:0)|(e.altKey?OPT:0)|(e.ctrlKey?CTRL:0);
 const holds=(a,e)=>keys[a].includes(mask(e)+':Drag');
 const letter=k=>/^[a-z]$/i.test(k)?'Key'+k.toUpperCase():'';
+/* plus and minus go by what is printed on the key, which sits elsewhere on a Nordic or German keyboard; with Shift those give ? * and _ */
+const sign=(k,code)=>k==='+'||k==='='&&!code.startsWith('Digit')||k==='?'&&code==='Minus'||k==='*'&&code==='BracketRight'?'Plus':k==='-'||k==='_'?'Dash':'';
 function shareKeys(){ /* the app itself catches the ones with Command in them */
-  const m={};for(const a in keys)for(const c of keys[a]){const [q,k]=split(c);if(q&CMD&&k!=='Drag')m[q+':'+(k.startsWith('Key')?k:'#'+VK[k])]=a}
+  const m={};for(const a in keys)for(const c of keys[a]){const [q,k]=split(c);if(q&CMD&&k!=='Drag')m[q+':'+(k.startsWith('Key')||k==='Plus'||k==='Dash'?k:'#'+VK[k])]=a}
   /* both switch keys also have to work while another app has the keyboard, but never one that is needed for typing there */
   const backs=['back','away'].map(a=>keys[a][0]).filter((c,i,l)=>{const [q,k]=split(c);return l.indexOf(c)===i&&k in VK&&(q&~SHIFT||/^F\d/.test(k))});
   post({keys:m,backs:backs.map(c=>{const [q,k]=split(c);return{vk:VK[k],mods:q,combo:c}})});
@@ -693,8 +719,9 @@ function run(a,again){
   if(dragging||rec||!$('keys').hidden)return;
   if(a==='away'||a==='back')return void(again||post({leave:1,vk:VK[split(keys[a][0])[1]]??-1}));
   if(a==='undo')return travel(-1);if(a==='redo')return travel(1);
+  const p=S.pads.find(p=>p.id===active),go={goleft:[-1,0],goright:[1,0],goup:[0,-1],godown:[0,1]}[a];
+  if(go)return void(p&&nudge(p,...go));if(a==='bigger'||a==='smaller')return void(p&&grow(p,a==='bigger'?1:-1));
   if(again)return;
-  const p=S.pads.find(p=>p.id===active);
   if(a==='word')return void over();
   if(a==='fade'){const q=selPad(),list=q?chosen(q):[];if(list.length){const ed=els.get(q.id).querySelector('.ed');lastKind='';fade(list.map(c=>ed.children[c.j]))}return}
   if(a==='new'){const from=selPad()||p,g=from&&picked(from);if(g)createFor(from,g);else create()}
@@ -716,11 +743,12 @@ addEventListener('keydown',e=>{
     e.preventDefault();e.stopPropagation();
     if(/^(Shift|Control|Alt|Meta|CapsLock|Fn)/.test(e.key)){held|=mask(e)|({Shift:SHIFT,Control:CTRL,Alt:OPT,Meta:CMD}[e.key]||0);return}
     if(e.key==='Escape'&&!mask(e))return stopRec();
-    return press(e.code,mask(e),letter(e.key));
+    return press(e.code,mask(e),letter(e.key)||sign(e.key,e.code));
   }
   if(e.key==='Escape'){e.preventDefault();if($('keys').hidden)hideAll();else closeKeys();return}
   if(!$('keys').hidden)return;
-  const c=mask(e)+':'+(letter(e.key)||e.code),a=Object.keys(keys).find(a=>keys[a].includes(c));
+  if(!/^(Shift|Control|Alt|Meta)/.test(e.key))setAt(null);
+  const find=k=>Object.keys(keys).find(a=>keys[a].includes(mask(e)+':'+k)),s=sign(e.key,e.code),a=find(letter(e.key)||e.code)||s&&find(s);
   if((a==='word'||a==='fade')&&(e.target.matches?.('.title')||!selPad()||!chosen(selPad()).length))return; /* nothing selected: just type the letter */
   if(a&&!e.target.closest?.('button')){
     e.preventDefault();e.stopPropagation();
@@ -751,7 +779,7 @@ function setDrag(m){
 }
 addEventListener('keyup',()=>{if(rec&&isDrag(rec)&&held)setDrag(held)},true);
 function stopRec(){held=0;if(!rec)return;const a=rec;rec=null;post({recording:false});rows();$('rows').querySelector(`[data-k=${a}]`).focus()}
-const wide_=a=>a==='toggle'||a==='back'; /* these go by the place of the key, and need more than Shift */
+const wide_=a=>a==='toggle'||a==='back'||a==='away'; /* these go by the place of the key, and need more than Shift */
 function press(code,m,let_){
   const a=rec,say=t=>{$('kmsg').textContent=t},k=wide_(a)?code:let_||code,c=m+':'+k;
   if(isDrag(a))return say(`Hold only ${mac?'⇧, ⌘ or ⌥':'Shift, Ctrl or Alt'}, then let go.`);
@@ -766,7 +794,7 @@ function press(code,m,let_){
   keys={...keys,[a]:[c]};S.keys=keys;save(null);shareKeys();titles();rows();say('');
 }
 const setToggle=c=>{const [m,k]=split(c);post({global:{vk:VK[k],mods:m,label:show(c),combo:c}})};
-window.notesPress=(vk,m,ch)=>{if(!rec)return;if(vk===53)return stopRec();press(CODE[vk]||'',m,letter(ch))};
+window.notesPress=(vk,m,ch)=>{if(!rec)return;if(vk===53)return stopRec();press(CODE[vk]||'',m,letter(ch)||(ch==='Plus'||ch==='Dash'?ch:''))};
 window.notesGlobal=([ok,c])=>{if(ok)toggleKey=c;$('kmsg').textContent=ok?'':show(c)+' is taken by another app.';rows()};
 window.notesKeys=()=>{$('keys').hidden=false;$('kmsg').textContent='';rows();putKeys();areas();$('done').focus()};
 window.notesCancel=()=>{rec=null;$('keys').hidden=true};
@@ -869,9 +897,12 @@ cat > "$NEW/main.m" <<'END_OF_PART'
     NSString *typed = event.charactersIgnoringModifiers.lowercaseString ?: @"";
     unichar c = typed.length == 1 ? [typed characterAtIndex:0] : 0;
     NSString *letter = c >= 'a' && c <= 'z' ? typed.uppercaseString : @"";
-    if (self.recording) return [self run:[NSString stringWithFormat:@"notesPress(%d,%u,'%@')", (int)event.keyCode, mods, letter]];
+    // Plus and minus go by what is printed on the key: they sit in other places on other keyboards.
+    NSString *plain = [event charactersByApplyingModifiers:0];
+    NSString *sign = [plain isEqual:@"+"] || [plain isEqual:@"="] ? @"Plus" : [plain isEqual:@"-"] ? @"Dash" : @"";
+    if (self.recording) return [self run:[NSString stringWithFormat:@"notesPress(%d,%u,'%@')", (int)event.keyCode, mods, letter.length ? letter : sign]];
     NSString *key = letter.length ? [@"Key" stringByAppendingString:letter] : [NSString stringWithFormat:@"#%d", (int)event.keyCode];
-    NSString *name = self.keys[[NSString stringWithFormat:@"%u:%@", mods, key]];
+    NSString *name = self.keys[[NSString stringWithFormat:@"%u:%@", mods, key]] ?: self.keys[[NSString stringWithFormat:@"%u:%@", mods, sign]];
     if (name) return [self run:[NSString stringWithFormat:@"notesRun('%@',%d)", name, (int)event.isARepeat]];
     if (mods == cmdKey) {
         SEL action = NULL;
@@ -897,6 +928,7 @@ cat > "$NEW/main.m" <<'END_OF_PART'
 @property BOOL mending; // the page was loaded again because it gave no answer
 @property BOOL moved; // the notes moved since the last look at the mouse
 @property NSPoint mouse;
+@property NSUInteger under; // which notes are under the mouse, one bit each
 @property (copy) NSString *notice;
 @property (copy) NSArray *backs; // the shortcuts that give the keyboard back to the notes: vk, mods
 @property int held; // the key that was just used to leave the notes, until it is let go
@@ -1066,9 +1098,14 @@ static BOOL usable(NSString *text) {
     self.mouse = mouse;
     NSRect frame = self.panel.frame;
     CGFloat x = mouse.x - NSMinX(frame), y = NSMaxY(frame) - mouse.y;
-    BOOL over = NO;
-    for (NSArray *r in self.rects)
-        if (x >= [r[0] doubleValue] && x < [r[2] doubleValue] && y >= [r[1] doubleValue] && y < [r[3] doubleValue]) over = YES;
+    NSUInteger under = 0, bit = 1;
+    for (NSArray *r in self.rects) {
+        if (x >= [r[0] doubleValue] && x < [r[2] doubleValue] && y >= [r[1] doubleValue] && y < [r[3] doubleValue]) under |= bit;
+        bit = bit << 1 ?: 1;
+    }
+    BOOL over = under != 0;
+    if (under != self.under) [self call:@"notesAt" with:over ? (id)@[@(x), @(y)] : (id)@NO]; // a note shows its buttons while the mouse is on it
+    self.under = under;
     if (self.panel.ignoresMouseEvents == over) self.panel.ignoresMouseEvents = !over;
 }
 

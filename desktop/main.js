@@ -45,7 +45,7 @@ function useGlobal(g){
   try{write(prefs,JSON.stringify({global:g}))}catch(e){console.error(e)}
   return true;
 }
-let recording=false,mending=false;
+let recording=false,mending=false,under='';
 function record(on){ // while a new shortcut is being pressed, the current one must not hide the notes
   recording=on;
   if(on&&live){globalShortcut.unregister(accelerator(live.combo));live=null}
@@ -94,7 +94,9 @@ function watch(on){clearInterval(timer);timer=on?setInterval(track,16):null}
 function track(){ // the window covers the screen; let clicks through everywhere except on a note
   if(!ready||!win.isVisible()||pressed)return;
   const c=screen.getCursorScreenPoint(),b=win.getBounds(),x=c.x-b.x,y=c.y-b.y;
-  pass(!rects.some(r=>x>=r[0]&&x<r[2]&&y>=r[1]&&y<r[3]));
+  const now=rects.map(r=>+(x>=r[0]&&x<r[2]&&y>=r[1]&&y<r[3])).join('');
+  pass(!now.includes('1'));
+  if(now!==under){under=now;js('notesAt',now.includes('1')&&[x,y])} // a note shows its buttons while the mouse is on it
 }
 
 ipcMain.on('start',e=>{e.returnValue=[saved,live?live.label:'',live?live.combo:'']});

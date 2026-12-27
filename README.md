@@ -52,6 +52,7 @@ When it says **Done**, press **Ctrl+Shift+9** to show or hide your notes.
 - **Write:** click a note and type. It saves by itself.
 - **New note:** press Shift+Enter.
 - **Flip through the pile:** click the folded corner or the small arrows.
+- **Buttons:** point at a note to see them: date, days ago, color, throw away and new.
 - **Move:** hold Shift and drag the note.
 - **Resize:** drag the bottom left corner.
 - **Stack:** drop one note on another.
@@ -71,6 +72,8 @@ When it says **Done**, press **Ctrl+Shift+9** to show or hide your notes.
 | Previous / next note in the pile | ⇧⌘← / ⇧⌘→ | Ctrl+Shift+← / → |
 | Jump to the note on the left / right | ⇧⌥← / ⇧⌥→ | Shift+Alt+← / → |
 | Go through overlapping notes | ⇧↑ / ⇧↓ | Shift+↑ / ↓ |
+| Make the note bigger / smaller | ⇧⌘+ / ⇧⌘- | Ctrl+Shift+Plus / Minus |
+| Move the note | ⌃⌘ + arrows | Alt + arrows |
 | Pull one note off the pile | ⇧⌘ + drag | Ctrl+Shift + drag |
 | Cross off selected words | ⇧I | Shift+I |
 | Fade the line | ⇧O | Shift+O |

@@ -34,9 +34,12 @@
     NSString *typed = event.charactersIgnoringModifiers.lowercaseString ?: @"";
     unichar c = typed.length == 1 ? [typed characterAtIndex:0] : 0;
     NSString *letter = c >= 'a' && c <= 'z' ? typed.uppercaseString : @"";
-    if (self.recording) return [self run:[NSString stringWithFormat:@"notesPress(%d,%u,'%@')", (int)event.keyCode, mods, letter]];
+    // Plus and minus go by what is printed on the key: they sit in other places on other keyboards.
+    NSString *plain = [event charactersByApplyingModifiers:0];
+    NSString *sign = [plain isEqual:@"+"] || [plain isEqual:@"="] ? @"Plus" : [plain isEqual:@"-"] ? @"Dash" : @"";
+    if (self.recording) return [self run:[NSString stringWithFormat:@"notesPress(%d,%u,'%@')", (int)event.keyCode, mods, letter.length ? letter : sign]];
     NSString *key = letter.length ? [@"Key" stringByAppendingString:letter] : [NSString stringWithFormat:@"#%d", (int)event.keyCode];
-    NSString *name = self.keys[[NSString stringWithFormat:@"%u:%@", mods, key]];
+    NSString *name = self.keys[[NSString stringWithFormat:@"%u:%@", mods, key]] ?: self.keys[[NSString stringWithFormat:@"%u:%@", mods, sign]];
     if (name) return [self run:[NSString stringWithFormat:@"notesRun('%@',%d)", name, (int)event.isARepeat]];
     if (mods == cmdKey) {
         SEL action = NULL;
@@ -62,6 +65,7 @@
 @property BOOL mending; // the page was loaded again because it gave no answer
 @property BOOL moved; // the notes moved since the last look at the mouse
 @property NSPoint mouse;
+@property NSUInteger under; // which notes are under the mouse, one bit each
 @property (copy) NSString *notice;
 @property (copy) NSArray *backs; // the shortcuts that give the keyboard back to the notes: vk, mods
 @property int held; // the key that was just used to leave the notes, until it is let go
@@ -231,9 +235,14 @@ static BOOL usable(NSString *text) {
     self.mouse = mouse;
     NSRect frame = self.panel.frame;
     CGFloat x = mouse.x - NSMinX(frame), y = NSMaxY(frame) - mouse.y;
-    BOOL over = NO;
-    for (NSArray *r in self.rects)
-        if (x >= [r[0] doubleValue] && x < [r[2] doubleValue] && y >= [r[1] doubleValue] && y < [r[3] doubleValue]) over = YES;
+    NSUInteger under = 0, bit = 1;
+    for (NSArray *r in self.rects) {
+        if (x >= [r[0] doubleValue] && x < [r[2] doubleValue] && y >= [r[1] doubleValue] && y < [r[3] doubleValue]) under |= bit;
+        bit = bit << 1 ?: 1;
+    }
+    BOOL over = under != 0;
+    if (under != self.under) [self call:@"notesAt" with:over ? (id)@[@(x), @(y)] : (id)@NO]; // a note shows its buttons while the mouse is on it
+    self.under = under;
     if (self.panel.ignoresMouseEvents == over) self.panel.ignoresMouseEvents = !over;
 }
 
