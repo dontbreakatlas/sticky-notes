@@ -8,14 +8,13 @@ Paper sticky notes that float on top of everything on your computer. Press a sho
 
 ### Mac (macOS 13 or newer)
 
-1. Open [install-sticky-notes-mac.sh](install-sticky-notes-mac.sh) and click the download button at the top right of the file.
-2. Open **Terminal** (press `⌘ Space` and type `Terminal`), paste this and press Enter:
+1. Open **Terminal** (press `⌘ Space`, type `Terminal` and press Enter), paste this and press Enter:
 
    ```bash
-   bash ~/Downloads/install-sticky-notes-mac.sh
+   curl -fsSL https://raw.githubusercontent.com/dontbreakatlas/sticky-notes/main/install-sticky-notes-mac.sh -o /tmp/sticky-notes.sh && bash /tmp/sticky-notes.sh
    ```
 
-3. If your Mac asks to install Apple's free Command Line Tools, click **Install**, wait for it to finish, then do step 2 again.
+2. If your Mac asks to install Apple's free Command Line Tools, click **Install**, wait for it to finish, then do step 1 again.
 
 When it says **Done**, press **⇧⌘0** (Shift, Command and zero) to show or hide your notes.
 
@@ -23,27 +22,25 @@ When it says **Done**, press **⇧⌘0** (Shift, Command and zero) to show or hi
 
 This version has not been tested on a real PC yet.
 
-1. Open [install-sticky-notes-windows.ps1](install-sticky-notes-windows.ps1) and click the download button at the top right of the file.
-2. Open **PowerShell** from the Start menu, paste this and press Enter:
+Open **PowerShell** from the Start menu, paste this and press Enter:
 
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File "$HOME\Downloads\install-sticky-notes-windows.ps1"
-   ```
+```powershell
+irm https://raw.githubusercontent.com/dontbreakatlas/sticky-notes/main/install-sticky-notes-windows.ps1 -OutFile "$env:TEMP\sticky-notes.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\sticky-notes.ps1"
+```
 
 When it says **Done**, press **Ctrl+Shift+9** to show or hide your notes.
 
 ### Linux (64-bit, works best on X11)
 
-1. Open [install-sticky-notes-linux.sh](install-sticky-notes-linux.sh) and click the download button at the top right of the file.
-2. Open a terminal, paste this and press Enter:
+Open a terminal, paste this and press Enter:
 
-   ```bash
-   bash ~/Downloads/install-sticky-notes-linux.sh
-   ```
+```bash
+curl -fsSL https://raw.githubusercontent.com/dontbreakatlas/sticky-notes/main/install-sticky-notes-linux.sh -o /tmp/sticky-notes.sh && bash /tmp/sticky-notes.sh
+```
 
 When it says **Done**, press **Ctrl+Shift+9** to show or hide your notes.
 
-**To update**, delete the old installer from Downloads and do the same steps again. Your notes are kept.
+**To update**, paste the same line again. Your notes are kept.
 
 ## How it works
 
@@ -54,6 +51,7 @@ When it says **Done**, press **Ctrl+Shift+9** to show or hide your notes.
 - **Flip through the pile:** click the folded corner or the small arrows.
 - **Buttons:** point at a note to see them: date, days ago, color, throw away and new.
 - **Move:** hold Shift and drag the note.
+- **Tilt:** hold ⌘ (Ctrl on Windows and Linux) and drag the note.
 - **Resize:** drag the bottom left corner.
 - **Stack:** drop one note on another.
 - **To-do dot:** type `*` at the start of a line. Click the dot to fade the line, double-click it to cross it off.
@@ -74,6 +72,7 @@ When it says **Done**, press **Ctrl+Shift+9** to show or hide your notes.
 | Go through overlapping notes | ⇧↑ / ⇧↓ | Shift+↑ / ↓ |
 | Make the note bigger / smaller | ⇧⌘+ / ⇧⌘- | Ctrl+Shift+Plus / Minus |
 | Move the note | ⌃⌘ + arrows | Alt + arrows |
+| Tilt the note | ⌥⌘← / ⌥⌘→, or ⌘ + drag | Shift+Alt+↑ / ↓, or Ctrl + drag |
 | Pull one note off the pile | ⇧⌘ + drag | Ctrl+Shift + drag |
 | Cross off selected words | ⇧I | Shift+I |
 | Fade the line | ⇧O | Shift+O |
@@ -84,14 +83,13 @@ To change them, click the sticky note icon (top of the screen on a Mac, near the
 ## If something goes wrong
 
 - **The shortcut does nothing:** click the sticky note icon and choose **Restart Sticky Notes**. If there is no icon, the app is not running. Open **Sticky Notes** like any other app.
-- **"No such file" when installing:** the installer is not in Downloads, or is named something like `install-sticky-notes-mac (1).sh`. Delete it and download it again.
 - **You can't find a note:** click the sticky note icon and choose **Bring all notes together**.
 
 Your notes are only saved on your own computer and are never sent anywhere.
 
 ## Changing the code
 
-The notes are in `mac/notes.src.html`, the Mac app in `mac/main.m`, and the Windows and Linux app in `desktop/`. To make the installers again:
+The download page is `index.html`. The notes are in `mac/notes.src.html`, the Mac app in `mac/main.m`, and the Windows and Linux app in `desktop/`. To make the installers again:
 
 ```bash
 python3 mac/build.py && python3 desktop/build.py

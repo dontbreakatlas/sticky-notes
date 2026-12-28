@@ -15,16 +15,16 @@ const file=require('path').resolve(__dirname,'../mac/notes.html'),seed0=+process
   const words=['milk ','eggs','* ','*','a','call bob ',' ','.','really long words here '];
   const log=[];
   for(step=0;step<steps;step++){
-   const act=pick(['type','type','type','type','Enter','Backspace','Backspace','Delete','ArrowLeft','ArrowUp','Home','Shift+ArrowLeft','Shift+ArrowLeft','Shift+ArrowRight','Control+a','Shift+Enter','Shift+Enter','Shift+Backspace','Control+z','Control+z','Control+y','Shift+I','Shift+O','Shift+ArrowUp','Shift+ArrowDown','Shift+Alt+ArrowLeft','Control+Meta+ArrowLeft','Control+Meta+ArrowUp','Control+Meta+ArrowDown','Control+Meta+ArrowRight','Meta+Shift+Equal','Meta+Shift+Minus','Shift+Alt+ArrowRight','Meta+Shift+ArrowLeft','Meta+Shift+ArrowRight','Meta+Enter','word','word','click','dbl','drag','btn','title','size','undo8']);
+   const act=pick(['type','type','type','type','Enter','Backspace','Backspace','Delete','ArrowLeft','ArrowUp','Home','Shift+ArrowLeft','Shift+ArrowLeft','Shift+ArrowRight','Control+a','Shift+Enter','Shift+Enter','Shift+Backspace','Control+z','Control+z','Control+y','Shift+I','Shift+O','Shift+ArrowUp','Shift+ArrowDown','Shift+Alt+ArrowLeft','Control+Meta+ArrowLeft','Control+Meta+ArrowUp','Control+Meta+ArrowDown','Control+Meta+ArrowRight','Meta+Shift+Equal','Meta+Shift+Minus','Shift+Alt+ArrowRight','Meta+Shift+ArrowLeft','Meta+Shift+ArrowRight','Meta+Alt+ArrowLeft','Meta+Alt+ArrowRight','Meta+Alt+ArrowRight','tilt','tilt','Meta+Enter','word','word','click','dbl','drag','btn','title','size','undo8']);
    log.push(act);
    try{
    if(act==='type')await pg.keyboard.type(pick(words));
    else if(act==='undo8')for(let i=0;i<8;i++)await pg.keyboard.press(rnd()<.6?'Control+z':'Control+y');
    else if(act==='word'){await pg.evaluate(q=>{const t=[];document.querySelectorAll('.pad .ed').forEach(e=>{const w=document.createTreeWalker(e,4);let n;while(n=w.nextNode())if(n.data.trim().length>1)t.push(n)});if(!t.length)return;const n=t[Math.floor(q*t.length)];n.parentElement.closest('.ed').focus();getSelection().setBaseAndExtent(n,0,n,Math.max(1,Math.floor(n.length*q)))},rnd());await pg.keyboard.press(pick(['Shift+Enter','Shift+I','Shift+O','Backspace','x']))}
-   else if(['click','dbl','drag','btn','title','size'].includes(act)){
-     const sel={click:'.pad .ed div',dbl:'.pad .link,.pad .todo',drag:'.pad .strip,.pad .curl',btn:'.pad button',title:'.pad .title',size:'.pad .size'}[act];
-     const p=await pg.evaluate(([s,q])=>{const l=[...document.querySelectorAll(s)].filter(e=>!e.closest('.copy')&&e.offsetParent);if(!l.length)return null;const r=l[Math.floor(q*l.length)].getBoundingClientRect();return[r.left+Math.min(r.width/2,20),r.top+r.height/2]},[sel,rnd()]);
-     if(p){log.push(act+'@'+await pg.evaluate(([x,y])=>{const e=document.elementFromPoint(x,y);return e?e.tagName+'.'+e.className+'#'+e.id:'none'},p));if(act==='drag'||act==='size'){await pg.mouse.move(...p);await pg.mouse.down();await pg.mouse.move(p[0]+rnd()*500-250,p[1]+rnd()*300-150,{steps:3});await pg.mouse.up()}else await pg.mouse.click(...p,{clickCount:act==='dbl'?2:1})}
+   else if(['click','dbl','drag','btn','title','size','tilt'].includes(act)){
+     const sel={click:'.pad .ed div',dbl:'.pad .link,.pad .todo',drag:'.pad .strip,.pad .curl',btn:'.pad button',title:'.pad .title',size:'.pad .size',tilt:'.pad .ed'}[act];
+     const p=await pg.evaluate(([s,q])=>{const l=[...document.querySelectorAll(s)].filter(e=>!e.closest('.copy')&&e.offsetParent);if(!l.length)return null;const r=l[Math.floor(q*l.length)].getBoundingClientRect();const x=r.left+Math.min(r.width/2,20),y=r.top+r.height/2;return document.elementFromPoint(x,y)?.closest('.pad,#toast,#keys')?[x,y]:null},[sel,rnd()]);
+     if(p){log.push(act+'@'+await pg.evaluate(([x,y])=>{const e=document.elementFromPoint(x,y);return e?e.tagName+'.'+e.className+'#'+e.id:'none'},p));if(act==='drag'||act==='size'||act==='tilt'){if(act==='tilt')await pg.keyboard.down('Meta');await pg.mouse.move(...p);await pg.mouse.down();await pg.mouse.move(p[0]+rnd()*500-250,p[1]+rnd()*300-150,{steps:3});await pg.mouse.up();if(act==='tilt')await pg.keyboard.up('Meta')}else await pg.mouse.click(...p,{clickCount:act==='dbl'?2:1})}
    }else await pg.keyboard.press(act);
    }catch(e){note('DRIVER '+e.message.split('\n')[0],step);break}
    const v=await pg.evaluate(()=>{

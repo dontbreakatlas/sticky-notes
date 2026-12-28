@@ -46,6 +46,7 @@ body.shift .pad,body.shift .pad *{cursor:grab!important}
 .ed .dim{opacity:.5}
 .ed.empty div:first-child::after{content:"write something…";white-space:nowrap;position:absolute;left:0;top:0;opacity:.33;pointer-events:none}
 .pad{transition:scale .15s,transform .5s,opacity .15s}
+.pad.turn-it{transition:scale .15s,opacity .15s}
 .pad.join{scale:1.09}.pad.over{scale:.92}
 .stamp{position:relative}
 .stamp:not(:empty)::after{content:"";position:absolute;left:8px;right:-3px;bottom:-1px;height:6px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 6' preserveAspectRatio='none'%3E%3Cpath d='M1 3.6C18 1.6 34 4.6 52 3S84 1.8 99 3.2' fill='none' stroke='%231d2b5c' stroke-width='2' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") 0 0/100% 100% no-repeat}
@@ -443,15 +444,22 @@ board.addEventListener('focusout',e=>{if(e.target.matches('.title'))e.target.scr
    A click beside the circle places the caret there. The clicks are timed here rather than trusting the system's count. */
 function dotAt(e){
   const ed=e.target.closest?.('.ed');if(!ed||e.button||mask(e))return null;
+  const [px,py,box]=upright(ed.closest('.pad'),e);
   for(const d of ed.children){
     const c=d.querySelector('.todo');if(!c)continue;
-    const a=d.getBoundingClientRect(),b=c.getBoundingClientRect(),em=parseFloat(getComputedStyle(c).fontSize);
-    if(e.clientY<a.top||e.clientY>=Math.min(a.bottom,b.bottom+4))continue;
-    const x=e.clientX-b.left-.27*em; /* from the middle of the circle */
+    const a=box(d),b=box(c),em=parseFloat(getComputedStyle(c).fontSize);
+    if(py<a.top||py>=Math.min(a.bottom,b.bottom+4))continue;
+    const x=px-b.left-.27*em; /* from the middle of the circle */
     if(Math.abs(x)<=.19*em+5)return{d,on:true};
-    if(x<0||e.clientX<b.right+3)return{d,on:false};
+    if(x<0||px<b.right+3)return{d,on:false};
   }
   return null;
+}
+/* the mouse and the boxes of things on a note as they would be if the note hung straight */
+function upright(el,e){
+  const plain=q=>q.getBoundingClientRect(),d=parseFloat(el.style.getPropertyValue('--tilt'))||0;if(Math.abs(d)<=2)return[e.clientX,e.clientY,plain];
+  const a=-d*Math.PI/180,o=plain(el),ox=(o.left+o.right)/2,oy=(o.top+o.bottom)/2,back=(x,y)=>[ox+(x-ox)*Math.cos(a)-(y-oy)*Math.sin(a),oy+(x-ox)*Math.sin(a)+(y-oy)*Math.cos(a)];
+  return[...back(e.clientX,e.clientY),q=>{const r=plain(q),[x,y]=back((r.left+r.right)/2,(r.top+r.bottom)/2),w=q.offsetWidth/2,h=q.offsetHeight/2;return{left:x-w,right:x+w,top:y-h,bottom:y+h}}];
 }
 let tap=null;
 const toStart=d=>{const t=d.textContent;getSelection().collapse(...spot(d,t.match(/^(\s*\*\s?)?/)[0].length))}; /* after the circle, if there is one */
@@ -578,6 +586,24 @@ function grow(p,d){ /* around its middle */
   p.w=Math.round(Math.max(MIN[0],Math.min(w*k,innerWidth-32)));p.h=Math.round(Math.max(MIN[1],Math.min(h*k,innerHeight-40)));
   put(p,x+(w-p.w)/2,y+(h-p.h)/2);fit(els.get(p.id).querySelector('.ed'));stamps(p);save('nudge');
 }
+/* tilting: every note keeps its own angle; straight is easy to hit */
+const LEAN=45;
+function setTilt(p,d){top(p).tilt=+Math.max(-LEAN,Math.min(LEAN,d)).toFixed(1);els.get(p.id).style.setProperty('--tilt',top(p).tilt+'deg')}
+function lean(p,by){const t=top(p).tilt;setTilt(p,t*(t+by)<0?0:t+by);save('nudge')}
+function turn(p,e){ /* turned around its middle, like paper held by the place you grab */
+  e.preventDefault();dragging=true;
+  const el=els.get(p.id),cx=el.offsetLeft+wide(p)/2,cy=el.offsetTop+tall(p)/2,sx=e.clientX,sy=e.clientY,was=top(p).tilt,near=Math.hypot(sx-cx,sy-cy)<45,ac=new AbortController(),on=(t,f)=>addEventListener(t,f,{signal:ac.signal});
+  let moved=false,last=Math.atan2(sy-cy,sx-cx),sum=0;
+  on('pointermove',m=>{
+    if(!moved&&Math.hypot(m.clientX-sx,m.clientY-sy)<4)return;
+    if(!moved){moved=true;el.classList.add('turn-it')}
+    if(near)sum=(m.clientX-sx)*.3; /* too close to the middle to turn it: sideways does it */
+    else{const a=Math.atan2(m.clientY-cy,m.clientX-cx);let d=a-last;if(d>Math.PI)d-=2*Math.PI;if(d<-Math.PI)d+=2*Math.PI;last=a;sum+=d*180/Math.PI}
+    const t=was+sum;setTilt(p,Math.abs(t)<1.5?0:t);
+  });
+  const end=()=>{ac.abort();dragging=false;el.classList.remove('turn-it');if(moved){swallow=true;save()}focus(p)};
+  on('pointerup',end);on('pointercancel',end);
+}
 /* the note the mouse is on shows its buttons; typing hides them again until the mouse moves */
 let over_=null;
 const setAt=e=>{if(e===over_)return;over_?.classList.remove('at');over_=e;e?.classList.add('at')};
@@ -588,11 +614,13 @@ document.addEventListener('mouseleave',()=>setAt(null));
 window.notesAt=at=>{if(!dragging)setAt(at&&document.elementFromPoint(...at)?.closest('.pad')||null)};
 function resize(p,e){
   e.preventDefault();dragging=true;
-  const el=els.get(p.id),ed=el.querySelector('.ed'),sx=e.clientX,sy=e.clientY,w=wide(p),h=tall(p),right=el.offsetLeft+w,y=el.offsetTop,ac=new AbortController(),on=(t,f)=>addEventListener(t,f,{signal:ac.signal});let moved=false;
+  const el=els.get(p.id),ed=el.querySelector('.ed'),sx=e.clientX,sy=e.clientY,w=wide(p),h=tall(p),right=el.offsetLeft+w,y=el.offsetTop,a=top(p).tilt*Math.PI/180,cos=Math.cos(a),sin=Math.sin(a),ac=new AbortController(),on=(t,f)=>addEventListener(t,f,{signal:ac.signal});let moved=false;
   on('pointermove',m=>{
     if(!moved&&Math.hypot(m.clientX-sx,m.clientY-sy)<3)return;moved=true;
-    p.w=Math.round(Math.max(MIN[0],Math.min(w-m.clientX+sx,right-16)));p.h=Math.round(Math.max(MIN[1],Math.min(h+m.clientY-sy,innerHeight-28-y)));
-    p.x=clamp((right-p.w-16)/Math.max(1,innerWidth-p.w-32));p.y=clamp((y-12)/Math.max(1,innerHeight-p.h-40));
+    const mx=m.clientX-sx,my=m.clientY-sy,dx=cos*mx+sin*my,dy=cos*my-sin*mx; /* along the note's own sides */
+    p.w=Math.round(Math.max(MIN[0],Math.min(w-dx,right-16)));p.h=Math.round(Math.max(MIN[1],Math.min(h+dy,innerHeight-28-y)));
+    const gw=(w-p.w)/2,gh=(p.h-h)/2,x1=right-p.w-gw+cos*gw-sin*gh,y1=y-gh+sin*gw+cos*gh;
+    p.x=clamp((x1-16)/Math.max(1,innerWidth-p.w-32));p.y=clamp((y1-12)/Math.max(1,innerHeight-p.h-40));
     place(p);fit(ed);stamps(p);
   });
   const end=()=>{ac.abort();dragging=false;focus(p);if(moved)save()};
@@ -602,6 +630,7 @@ board.addEventListener('pointerdown',e=>{
   if(e.button)return;
   let p=get(e.target);if(!p)return;pick(p);swallow=false;
   const whole=holds('move',e),single=holds('peel',e); /* grab anywhere: the whole stack, or only the top note */
+  if(!whole&&!single&&holds('tilt',e))return turn(p,e);
   const ed=e.target.closest('.ed');
   if(ed&&!whole&&!single)return;
   const name=!whole&&!single&&e.target.closest('.title');if(name&&name===document.activeElement)return;
@@ -645,23 +674,24 @@ document.fonts?.ready.then(()=>{board.querySelectorAll('.ed').forEach(fit);S.pad
 document.fonts?.load('30px "Nanum Pen Script"').then(()=>S.pads.forEach(stamps));
 
 let hideAll=()=>{};
-for(const t of ['keydown','keyup','mousemove'])addEventListener(t,e=>body.classList.toggle('shift',holds('move',e)||holds('peel',e)),true);
+for(const t of ['keydown','keyup','mousemove'])addEventListener(t,e=>body.classList.toggle('shift',['move','peel','tilt'].some(a=>holds(a,e))),true);
 addEventListener('blur',()=>body.classList.remove('shift'));
 /* shortcuts: "modifiers:key", where modifiers are the Mac's own numbers and a key is KeyA..KeyZ by letter, or its place on the keyboard */
 const CMD=256,SHIFT=512,OPT=2048,CTRL=4096;
 const VK={KeyA:0,KeyS:1,KeyD:2,KeyF:3,KeyH:4,KeyG:5,KeyZ:6,KeyX:7,KeyC:8,KeyV:9,IntlBackslash:10,KeyB:11,KeyQ:12,KeyW:13,KeyE:14,KeyR:15,KeyY:16,KeyT:17,Digit1:18,Digit2:19,Digit3:20,Digit4:21,Digit6:22,Digit5:23,Equal:24,Digit9:25,Digit7:26,Minus:27,Digit8:28,Digit0:29,BracketRight:30,KeyO:31,KeyU:32,BracketLeft:33,KeyI:34,KeyP:35,Enter:36,KeyL:37,KeyJ:38,Quote:39,KeyK:40,Semicolon:41,Backslash:42,Comma:43,Slash:44,KeyN:45,KeyM:46,Period:47,Tab:48,Space:49,Backquote:50,Backspace:51,F5:96,F6:97,F7:98,F3:99,F8:100,F9:101,F11:103,F10:109,F12:111,Home:115,PageUp:116,Delete:117,F4:118,End:119,F2:120,PageDown:121,F1:122,ArrowLeft:123,ArrowRight:124,ArrowDown:125,ArrowUp:126};
 const CODE=Object.fromEntries(Object.entries(VK).map(([c,v])=>[v,c]));
 const NAME={Equal:'=',Minus:'-',BracketRight:']',BracketLeft:'[',Enter:'↩',Quote:"'",Semicolon:';',Backslash:'\\',IntlBackslash:'§',Comma:',',Slash:'/',Period:'.',Tab:'⇥',Backquote:'`',Backspace:'⌫',Delete:'⌦',Home:'↖',End:'↘',PageUp:'⇞',PageDown:'⇟',ArrowLeft:'←',ArrowRight:'→',ArrowDown:'↓',ArrowUp:'↑',Drag:' + drag',Plus:'+',Dash:'-'};
-const ACTIONS=[['toggle','Show or hide notes'],['new','New note'],['bin','Throw note away'],['undo','Undo'],['redo','Redo'],['prev','Previous note'],['next','Next note'],['up','Bring the bottom note to the top'],['down','Put the top note at the bottom'],['left','Jump to the note on the left'],['right','Jump to the note on the right'],['bigger','Make the note bigger'],['smaller','Make the note smaller'],['goleft','Move the note left'],['goright','Move the note right'],['goup','Move the note up'],['godown','Move the note down'],['move','Move from anywhere'],['peel','Pull off one note'],['strike','Cross off a line'],['word','Draw a line over selected words'],['fade','Fade the selected line'],['away','Switch between notes and app'],['back','The same, with another key']];
+const ACTIONS=[['toggle','Show or hide notes'],['new','New note'],['bin','Throw note away'],['undo','Undo'],['redo','Redo'],['prev','Previous note'],['next','Next note'],['up','Bring the bottom note to the top'],['down','Put the top note at the bottom'],['left','Jump to the note on the left'],['right','Jump to the note on the right'],['bigger','Make the note bigger'],['smaller','Make the note smaller'],['goleft','Move the note left'],['goright','Move the note right'],['goup','Move the note up'],['godown','Move the note down'],['tiltl','Tilt the note to the left'],['tiltr','Tilt the note to the right'],['move','Move from anywhere'],['peel','Pull off one note'],['tilt','Tilt with the mouse'],['strike','Cross off a line'],['word','Draw a line over selected words'],['fade','Fade the selected line'],['away','Switch between notes and app'],['back','The same, with another key']];
 const TOGGLE=mac?CMD+SHIFT+':Digit0':CTRL+SHIFT+':Digit9'; /* Windows keeps Ctrl+Shift+0 for itself */
-const DEFAULTS={new:[SHIFT+':Enter',CMD+':KeyN'],bin:[SHIFT+':Backspace'],undo:[CMD+':KeyZ',CTRL+':KeyZ'],redo:[CTRL+':KeyY',CMD+':KeyY',CMD+SHIFT+':KeyZ',CTRL+SHIFT+':KeyZ'],prev:[CMD+SHIFT+':ArrowLeft',CMD+':BracketLeft'],next:[CMD+SHIFT+':ArrowRight',CMD+':BracketRight'],up:[SHIFT+':ArrowUp'],down:[SHIFT+':ArrowDown'],left:[SHIFT+OPT+':ArrowLeft'],right:[SHIFT+OPT+':ArrowRight'],move:[SHIFT+':Drag'],peel:[CMD+SHIFT+':Drag'],strike:[CMD+':Enter',CTRL+':Enter'],word:[SHIFT+':KeyI'],fade:[SHIFT+':KeyO'],away:[CMD+SHIFT+':ArrowDown'],back:[CMD+SHIFT+':ArrowUp'],bigger:[CMD+SHIFT+':Plus',CMD+':Plus'],smaller:[CMD+SHIFT+':Dash',CMD+':Dash'],goleft:[CTRL+CMD+':ArrowLeft'],goright:[CTRL+CMD+':ArrowRight'],goup:[CTRL+CMD+':ArrowUp'],godown:[CTRL+CMD+':ArrowDown']};
+const DEFAULTS={new:[SHIFT+':Enter',CMD+':KeyN'],bin:[SHIFT+':Backspace'],undo:[CMD+':KeyZ',CTRL+':KeyZ'],redo:[CTRL+':KeyY',CMD+':KeyY',CMD+SHIFT+':KeyZ',CTRL+SHIFT+':KeyZ'],prev:[CMD+SHIFT+':ArrowLeft',CMD+':BracketLeft'],next:[CMD+SHIFT+':ArrowRight',CMD+':BracketRight'],up:[SHIFT+':ArrowUp'],down:[SHIFT+':ArrowDown'],left:[SHIFT+OPT+':ArrowLeft'],right:[SHIFT+OPT+':ArrowRight'],move:[SHIFT+':Drag'],peel:[CMD+SHIFT+':Drag'],tilt:[CMD+':Drag'],strike:[CMD+':Enter',CTRL+':Enter'],word:[SHIFT+':KeyI'],fade:[SHIFT+':KeyO'],away:[CMD+SHIFT+':ArrowDown'],back:[CMD+SHIFT+':ArrowUp'],bigger:[CMD+SHIFT+':Plus',CMD+':Plus'],smaller:[CMD+SHIFT+':Dash',CMD+':Dash'],goleft:[CTRL+CMD+':ArrowLeft'],goright:[CTRL+CMD+':ArrowRight'],goup:[CTRL+CMD+':ArrowUp'],godown:[CTRL+CMD+':ArrowDown'],tiltl:[OPT+CMD+':ArrowLeft'],tiltr:[OPT+CMD+':ArrowRight']};
 if(!mac)for(const a in DEFAULTS)DEFAULTS[a]=[...new Set(DEFAULTS[a].map(c=>{const i=c.indexOf(':'),m=+c.slice(0,i);return(m&CMD?m-CMD|CTRL:m)+c.slice(i)}))];
 if(!mac)for(const [a,k] of [['goleft','Left'],['goright','Right'],['goup','Up'],['godown','Down']])DEFAULTS[a]=[OPT+':Arrow'+k]; /* Ctrl with the arrows goes word by word there */
+if(!mac){DEFAULTS.tiltl=[SHIFT+OPT+':ArrowUp'];DEFAULTS.tiltr=[SHIFT+OPT+':ArrowDown']} /* Ctrl+Alt with the arrows can turn the whole screen or change desktop there */
 let keys={...DEFAULTS},toggleKey=TOGGLE,rec=null;
 const split=c=>{const i=c.indexOf(':');return[+c.slice(0,i),c.slice(i+1)]};
 const WORD={Enter:'Enter',Backspace:'Backspace',Delete:'Delete',Tab:'Tab',Home:'Home',End:'End',PageUp:'Page Up',PageDown:'Page Down',Plus:'Plus',Dash:'Minus'};
 const show=c=>{const [m,k]=split(c),key=(!mac&&WORD[k])||NAME[k]||k.replace(/^(Key|Digit)/,'');
-  return mac?(m&CTRL?'⌃':'')+(m&OPT?'⌥':'')+(m&SHIFT?'⇧':'')+(m&CMD?'⌘':'')+key:[m&CTRL&&'Ctrl',m&OPT&&'Alt',m&SHIFT&&'Shift',m&CMD&&'Win',key].filter(Boolean).join('+')};
+  return mac?(m&CTRL?'⌃':'')+(m&OPT?'⌥':'')+(m&SHIFT?'⇧':'')+(m&CMD?'⌘':'')+key:[m&CTRL&&'Ctrl',m&OPT&&'Alt',m&SHIFT&&'Shift',m&CMD&&'Win',key].filter(Boolean).join('+').replace('+ +',' +')};
 const MODS=mac?'⌘, ⌃ or ⌥':'Ctrl or Alt';
 const mask=e=>(e.metaKey?CMD:0)|(e.shiftKey?SHIFT:0)|(e.altKey?OPT:0)|(e.ctrlKey?CTRL:0);
 const holds=(a,e)=>keys[a].includes(mask(e)+':Drag');
@@ -679,7 +709,7 @@ function run(a,again){
   if(a==='away'||a==='back')return void(again||post({leave:1,vk:VK[split(keys[a][0])[1]]??-1}));
   if(a==='undo')return travel(-1);if(a==='redo')return travel(1);
   const p=S.pads.find(p=>p.id===active),go={goleft:[-1,0],goright:[1,0],goup:[0,-1],godown:[0,1]}[a];
-  if(go)return void(p&&nudge(p,...go));if(a==='bigger'||a==='smaller')return void(p&&grow(p,a==='bigger'?1:-1));
+  if(go)return void(p&&nudge(p,...go));if(a==='bigger'||a==='smaller')return void(p&&grow(p,a==='bigger'?1:-1));if(a==='tiltl'||a==='tiltr')return void(p&&lean(p,a==='tiltr'?3:-3));
   if(again)return;
   if(a==='word')return void over();
   if(a==='fade'){const q=selPad(),list=q?chosen(q):[];if(list.length){const ed=els.get(q.id).querySelector('.ed');lastKind='';fade(list.map(c=>ed.children[c.j]))}return}
@@ -728,12 +758,12 @@ function rows(){
     d.append(l,b);return d;
   }));
 }
-/* the two drags are set by holding modifier keys and letting go */
-const isDrag=a=>a==='move'||a==='peel';let held=0;
+/* the three drags are set by holding modifier keys and letting go */
+const isDrag=a=>a==='move'||a==='peel'||a==='tilt';let held=0;
 function setDrag(m){
-  const a=rec,c=m+':Drag',other=a==='move'?'peel':'move',say=t=>{$('kmsg').textContent=t};held=0;
+  const a=rec,c=m+':Drag',other=['move','peel','tilt'].find(b=>b!==a&&keys[b].includes(c)),say=t=>{$('kmsg').textContent=t};held=0;
   if(mac&&m&CTRL)return say('⌃ with a click is a right click on a Mac. Try ⇧, ⌘ or ⌥.');
-  if(keys[other].includes(c))return say(`${show(c)} is already used for “${ACTIONS.find(([b])=>b===other)[1]}”.`);
+  if(other)return say(`${show(c)} is already used for “${ACTIONS.find(([b])=>b===other)[1]}”.`);
   stopRec();keys={...keys,[a]:[c]};S.keys=keys;save(null);rows();say('');
 }
 addEventListener('keyup',()=>{if(rec&&isDrag(rec)&&held)setDrag(held)},true);
@@ -796,7 +826,18 @@ window.notesShow=fresh=>{S.pads.forEach(stamps);if(!$('keys').hidden&&!fresh)ret
 window.notesGather=()=>{S.pads.forEach((p,i)=>{p.x=clamp(.95-(i%6)*.05);p.y=clamp(.06+(i%6)*.09);place(p)});save()};
 /* tell the app where the notes are, so clicks anywhere else go to what is underneath */
 let sent='';
-const areas=()=>{const a=[...document.querySelectorAll('.pad,#toast:not([hidden]),#keys:not([hidden])')].map(e=>{const r=e.getBoundingClientRect();return[r.left,r.top,r.right,r.bottom].map(Math.round)}),j=JSON.stringify(a);if(j!==sent){sent=j;post({rects:a})}};
+/* a tilted note is told as a pile of thin strips, or its empty corners would swallow clicks */
+function strips(e){
+  const r=e.getBoundingClientRect(),d=parseFloat(e.style.getPropertyValue('--tilt'))||0;if(Math.abs(d)<4)return[[r.left,r.top,r.right,r.bottom]];
+  const a=d*Math.PI/180,cx=(r.left+r.right)/2,cy=(r.top+r.bottom)/2,w=e.offsetWidth/2+3,h=e.offsetHeight/2+3,c=[[-w,-h],[w,-h],[w,h],[-w,h]].map(([x,y])=>[cx+x*Math.cos(a)-y*Math.sin(a),cy+x*Math.sin(a)+y*Math.cos(a)]);
+  const N=16,t=Math.min(...c.map(q=>q[1])),k=(Math.max(...c.map(q=>q[1]))-t)/N;
+  return Array.from({length:N},(_,i)=>{
+    const u=t+i*k,v=u+k,xs=[];
+    c.forEach(([x1,y1],n)=>{const [x2,y2]=c[(n+1)%4];if(y1>=u&&y1<=v)xs.push(x1);for(const y of [u,v])if((y1-y)*(y2-y)<0)xs.push(x1+(x2-x1)*(y-y1)/(y2-y1))});
+    return[Math.min(...xs),u,Math.max(...xs),v];
+  });
+}
+const areas=()=>{const a=[...document.querySelectorAll('.pad,#toast:not([hidden]),#keys:not([hidden])')].flatMap(strips).map(r=>r.map(Math.round)),j=JSON.stringify(a);if(j!==sent){sent=j;post({rects:a})}};
 let until=0,ticking=false;
 const tick=()=>{areas();if(performance.now()<until)requestAnimationFrame(tick);else ticking=false};
 const poke=()=>{until=performance.now()+700;if(!ticking){ticking=true;requestAnimationFrame(tick)}}; /* long enough for every movement to settle */
@@ -813,6 +854,8 @@ if(host)for(const [t,v] of [['pointerdown',true],['pointerup',false],['pointerca
  for(const [a,k,b] of [['prev','ArrowLeft','BracketLeft'],['next','ArrowRight','BracketRight']])if(keys[a].join()===[SHIFT+':'+k,(mac?CMD:CTRL)+':'+b].join()&&!ACTIONS.some(([o])=>o!==a&&(o==='toggle'?[toggleKey]:keys[o]).includes(DEFAULTS[a][0])))keys[a]=DEFAULTS[a];
  /* someone's own shortcut goes before a new standard one */
  for(const [a,k] of [['away','ArrowDown'],['back','ArrowUp'],['left','ArrowLeft'],['right','ArrowRight']])if(!S.keys?.[a]&&ACTIONS.some(([o])=>o!==a&&(o==='toggle'?[toggleKey]:keys[o]).includes(keys[a][0])))keys[a]=[(mac?CMD:CTRL)+SHIFT+OPT+':'+k];
+ {const own=(a,c)=>Object.keys(S.keys||{}).some(o=>o!==a&&S.keys[o]?.includes?.(c)),free=(a,c)=>{if(!S.keys?.[a]&&own(a,keys[a][0]))keys[a]=[c]};
+  free('tiltl',mac?CTRL+OPT+CMD+':ArrowLeft':CTRL+SHIFT+OPT+':ArrowUp');free('tiltr',mac?CTRL+OPT+CMD+':ArrowRight':CTRL+SHIFT+OPT+':ArrowDown');free('tilt',OPT+':Drag')}
  shareKeys();
  if(!S.t&&!S.pads.length)first();
  persist=true;drawAll();record();areas();if(key)tell(key+' shows and hides your notes')}

@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Sticky Notes</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Free paper sticky notes that float on top of everything on your computer. One shortcut and they are there.">
+<meta property="og:title" content="Sticky Notes"><meta property="og:description" content="Free paper sticky notes that float on top of everything on your computer.">
+<link rel="icon" href="desktop/icon-256.png">
+<style>
+@font-face{font-family:Pen;src:url(mac/build/font.woff2) format("woff2");font-display:swap}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:#1b2140;font:17px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+.in{max-width:1120px;margin:0 auto;padding:0 20px}
+header{background:#1d2b5c;color:#fff;overflow:hidden}
+header .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;align-items:center;padding-block:40px}
+h1{font:400 clamp(64px,10vw,116px)/.85 Pen,"Bradley Hand",cursive;margin:0 0 16px}
+header p{margin:0 0 24px;font-size:20px;line-height:1.45;max-width:26em}
+header img{width:100%;height:auto;display:block}
+.go{display:inline-block;background:#fdea6b;color:#1b2140;font-weight:700;font-size:19px;text-decoration:none;padding:14px 26px;border-radius:8px}
+h2{font-size:32px;line-height:1.1;margin:0 0 18px;letter-spacing:-.01em}
+section{padding-block:48px}
+#phone{display:none;background:#ff9ec0}#phone p{margin:0 0 14px;max-width:34em}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+button{font:600 16px system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:2px solid #1d2b5c;background:#fff;color:#1d2b5c;cursor:pointer}
+button[aria-selected=true]{background:#1d2b5c;color:#fff}
+:focus-visible{outline:3px solid #ff5f97;outline-offset:2px}
+ol{margin:0;padding-left:1.3em;max-width:46em}ol li{margin-bottom:14px;padding-left:6px}
+.cmd{display:flex;gap:10px;align-items:stretch;margin-top:10px}
+.cmd code{flex:1;background:#eef0f7;border-radius:8px;padding:13px 15px;font:14.5px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.cmd button{background:#fdea6b;border-color:#fdea6b;color:#1b2140;flex:none;min-width:92px}
+kbd{font:600 15px system-ui,sans-serif;background:#eef0f7;border-radius:5px;padding:2px 7px;white-space:nowrap}
+.small{font-size:15px;color:#4b5272;max-width:48em;margin:18px 0 0}
+a{color:inherit}
+#how{background:#fdea6b}#how .in{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:40px;align-items:center}#how img{width:100%;border-radius:8px;display:block}
+dl{margin:0}dl div{display:grid;grid-template-columns:8.5em 1fr;gap:12px;padding:9px 0;border-top:1px solid #1b214033}dt{font-weight:700}dd{margin:0}#how kbd{background:#fff9}
+footer{padding-block:28px;color:#4b5272;font-size:15px}
+@media(max-width:760px){header .in,#how .in{grid-template-columns:minmax(0,1fr)}header .in{padding-block:32px}.cmd{flex-direction:column}dl div{grid-template-columns:1fr;gap:2px}}
+</style></head><body>
+<header><div class="in"><div><h1>Sticky Notes</h1><p>Paper notes that float on top of everything on your computer. One shortcut and they are there. Press it again and they are gone.</p><a class="go" href="#get">Get it free</a></div>
+<img src="docs/hero.webp" width="1400" height="990" alt="Four paper sticky notes with handwriting, tilted at different angles"></div></header>
+
+<section id="phone"><div class="in"><h2>You're on your phone</h2><p>Sticky Notes is for computers. Copy the link, send it to yourself and open it on your computer.</p><button id="link" type="button">Copy the link</button></div></section>
+
+<section id="get"><div class="in"><h2>Install it in one paste</h2>
+<div class="tabs" role="tablist" aria-label="Your computer"><button role="tab" id="t-mac" aria-controls="p-mac" aria-selected="true">Mac</button><button role="tab" id="t-win" aria-controls="p-win" aria-selected="false">Windows</button><button role="tab" id="t-lin" aria-controls="p-lin" aria-selected="false">Linux</button></div>
+<div id="p-mac" role="tabpanel" aria-labelledby="t-mac"><ol>
+<li>Open <b>Terminal</b>: press <kbd>⌘ Space</kbd>, type <b>Terminal</b> and press Enter.</li>
+<li>Copy this, paste it in Terminal and press Enter:<div class="cmd"><code>curl -fsSL https://raw.githubusercontent.com/dontbreakatlas/sticky-notes/main/install-sticky-notes-mac.sh -o /tmp/sticky-notes.sh &amp;&amp; bash /tmp/sticky-notes.sh</code><button type="button">Copy</button></div></li>
+<li>If your Mac asks to install Apple's free <b>Command Line Tools</b>, click <b>Install</b>, wait until it is finished, then do step 2 again.</li>
+<li>When it says <b>Done</b>, press <kbd>⇧ ⌘ 0</kbd> (Shift, Command and zero). There are your notes.</li></ol>
+<p class="small">Needs macOS 13 or newer.</p></div>
+<div id="p-win" role="tabpanel" aria-labelledby="t-win" hidden><ol>
+<li>Open the Start menu, type <b>PowerShell</b> and press Enter.</li>
+<li>Copy this, paste it in PowerShell and press Enter:<div class="cmd"><code>irm https://raw.githubusercontent.com/dontbreakatlas/sticky-notes/main/install-sticky-notes-windows.ps1 -OutFile "$env:TEMP\sticky-notes.ps1"; powershell -ExecutionPolicy Bypass -File "$env:TEMP\sticky-notes.ps1"</code><button type="button">Copy</button></div></li>
+<li>When it says <b>Done</b>, press <kbd>Ctrl + Shift + 9</kbd>. There are your notes.</li></ol>
+<p class="small">Needs 64-bit Windows 10 or 11. The Windows version is new and has not been tested on a real PC yet. If something is wrong, please <a href="https://github.com/dontbreakatlas/sticky-notes/issues">tell us</a>.</p></div>
+<div id="p-lin" role="tabpanel" aria-labelledby="t-lin" hidden><ol>
+<li>Open a terminal.</li>
+<li>Copy this, paste it and press Enter:<div class="cmd"><code>curl -fsSL https://raw.githubusercontent.com/dontbreakatlas/sticky-notes/main/install-sticky-notes-linux.sh -o /tmp/sticky-notes.sh &amp;&amp; bash /tmp/sticky-notes.sh</code><button type="button">Copy</button></div></li>
+<li>When it says <b>Done</b>, press <kbd>Ctrl + Shift + 9</kbd>. There are your notes.</li></ol>
+<p class="small">Needs a 64-bit computer. Works best on X11.</p></div>
+<p class="small">To update later, paste the same line again. Your notes are kept. They are only saved on your own computer and never sent anywhere.</p>
+</div></section>
+
+<section id="how"><div class="in"><div><h2>Good to know from the start</h2><dl>
+<div><dt>New note</dt><dd><kbd>Shift + Enter</kbd></dd></div>
+<div><dt>Move</dt><dd>Hold <kbd>Shift</kbd> and drag the note</dd></div>
+<div><dt>Tilt</dt><dd>Hold <kbd data-win="Ctrl">⌘</kbd> and drag the note</dd></div>
+<div><dt>Resize</dt><dd>Drag the bottom left corner</dd></div>
+<div><dt>Flip the pile</dt><dd>Click the folded corner</dd></div>
+<div><dt>To-do dot</dt><dd>Start a line with <kbd>*</kbd>. Click the dot to fade the line, double-click it to cross it off</dd></div>
+<div><dt>Note for a word</dt><dd>Select the word and press <kbd>Shift + Enter</kbd></dd></div>
+<div><dt>Throw away</dt><dd><kbd>Shift + Backspace</kbd>, and <kbd data-win="Ctrl + Z">⌘ Z</kbd> brings it back</dd></div>
+</dl><p><a href="https://github.com/dontbreakatlas/sticky-notes#shortcuts">All shortcuts</a>. You can change every one of them from the sticky note icon, under <b>Customize shortcuts…</b></p></div>
+<img src="docs/flip.gif" alt="Flipping through a pile of notes" loading="lazy"></div></section>
+<footer><div class="in">Free and open. <a href="https://github.com/dontbreakatlas/sticky-notes">See the code on GitHub</a></div></footer>
+<script>{
+const $=i=>document.getElementById(i),all=q=>[...document.querySelectorAll(q)],ua=navigator.userAgent,tabs=all('[role=tab]');
+const phone=/iPhone|iPod|Android|Mobile/.test(ua)||/iPad/.test(ua)||/Macintosh/.test(ua)&&navigator.maxTouchPoints>1;
+const show=id=>{for(const t of tabs){const on=t.id==='t-'+id;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;$(t.getAttribute('aria-controls')).hidden=!on}
+ for(const k of all('kbd[data-win]')){k.dataset.mac??=k.textContent;k.textContent=id==='mac'?k.dataset.mac:k.dataset.win}};
+tabs.forEach((t,i)=>{t.onclick=()=>show(t.id.slice(2));t.onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d){const n=tabs[(i+d+tabs.length)%tabs.length];n.click();n.focus()}}});
+show(phone?'mac':/Windows/.test(ua)?'win':/Linux|X11/.test(ua)?'lin':'mac');
+if(phone)$('phone').style.display='block';
+const copy=async(b,text,el)=>{const was=b.dataset.t??=b.textContent;try{await navigator.clipboard.writeText(text);b.textContent='Copied'}catch{if(el)getSelection().selectAllChildren(el);b.textContent=el?'Press copy':text}setTimeout(()=>b.textContent=was,el?1800:6000)};
+for(const b of all('.cmd button'))b.onclick=()=>copy(b,b.previousElementSibling.textContent,b.previousElementSibling);
+$('link').onclick=()=>copy($('link'),location.href.split('#')[0]);
+}</script></body></html>
